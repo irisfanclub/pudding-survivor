@@ -1,0 +1,12 @@
+Result background music (CC0 1.0 Universal public domain dedication)
+Composer: RandomMind (Sergey Bieliayev)
+Victory: Medieval: Victory Theme (32.47 s)
+Original author upload: https://opengameart.org/content/medieval-victory-theme
+Original file: https://opengameart.org/sites/default/files/victory_0.mp3
+Local file: victory-bgm.mp3
+Defeat: Medieval: Defeat Theme (45.14 s)
+Original author upload: https://opengameart.org/content/medieval-defeat-theme
+Original file: https://opengameart.org/sites/default/files/defeat_0.mp3
+Local file: defeat-bgm.mp3
+License: https://creativecommons.org/publicdomain/zero/1.0/
+Downloaded 2026-12-28. Author's original MP3s, unchanged.
