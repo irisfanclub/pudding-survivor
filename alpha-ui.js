@@ -14,7 +14,7 @@
  // Reuse the same media element through menu, battle and result. Mobile Safari
  // grants playback permission per element; creating five separate players can
  // leave the result tracks blocked after an asynchronous battle transition.
- const music='assets__victory-bgm.mp3?v=public-battle',homeMusic='assets__defeat-bgm.mp3?v=public-home',bossTrack='assets__boss-bgm-v38.mp3',victoryTrack='assets__victory-bgm.mp3?v=43',defeatTrack='assets__defeat-bgm.mp3?v=43';
+ const music='assets__bravery-heart.mp3',homeMusic='assets__maou_loop_bgm_fantasy10.mp3',bossTrack='assets__boss-bgm-v38.mp3',victoryTrack='assets__victory-bgm.mp3?v=43',defeatTrack='assets__defeat-bgm.mp3?v=43';
  const player=new Audio();player.id='bgm-player';player.hidden=true;document.body?.append(player);
  let resultMusicButton=null,resultMusicStatus=null;
  function musicState({track,pending,failure,playing}){
@@ -125,7 +125,7 @@
   show(t('クレジット・権利表記','Credits & rights'),
    text('p',t('非公式ファンゲーム。NEXTERSとの提携・協賛・承認はなく、NEXTERSは本作品に責任を負いません。','Unofficial fan game. Not affiliated with, supported, sponsored or approved by NEXTERS. NEXTERS is not responsible or liable for this game.')),
    text('p',t('Hero Warsのキャラクター等の権利は各権利者に帰属します。','Rights to Hero Wars characters and related IP belong to their respective owners.')),
-   text('p',t('音楽：RandomMind（CC0）、本作専用オリジナル曲。効果音：Kenney、artisticdude、Ogrebane（CC0）。','Music: RandomMind (CC0) and original game theme. SFX: Kenney, artisticdude, Ogrebane (CC0).')),
+   text('p',t('音楽：魔王魂／森田交一、RandomMind（CC0）、本作専用オリジナル曲。効果音：Kenney、artisticdude、Ogrebane（CC0）。','Music: MaouDamashii / Koichi Morita, RandomMind (CC0), and original game theme. SFX: Kenney, artisticdude, Ogrebane (CC0).')),
    text('p',t('IRISFC777はHero Wars: Alliance公式ショップ用です。利用はIris Fan Clubの支援につながる場合があります。','IRISFC777 is for the official Hero Wars: Alliance shop. Using it may support Iris Fan Club.')),a,btn(t('戻る','Back'),settings))}
  function settings(){const fields=volumeFields();fields.push(btn(t('遊び方','How to play'),howTo),btn(t('クレジット・権利表記','Credits & rights'),credits),btn(t('効果音を試す','Preview SFX'),sound),btn(t('言語を変更','Change language'),()=>{show('Language / 言語',btn('日本語',()=>{setLanguage('ja');settings()}),btn('English',()=>{setLanguage('en');settings()}),btn(t('戻る','Back'),settings))}),btn(t('戻る','Back'),home));show(t('設定','Settings'),...fields)}
  function battleMenu(resume,leave){
