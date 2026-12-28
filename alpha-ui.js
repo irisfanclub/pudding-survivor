@@ -57,7 +57,7 @@
  function icon(i){const el=text('span','','gear-art');el.style.backgroundPosition=(((i.icon%5)/4)*100)+'% '+(i.icon<5?'0%':'100%');el.setAttribute('aria-hidden','true');return el}
  function card(i,fn,selected=false){let e=btn('',fn,'paper-card gear-card category-'+i.type+(selected?' selected':''));const [plus,minus]=brief(i);e.append(icon(i),text('strong',label(i)),text('small',plus,'gain'),text('small',minus,'cost'));e.setAttribute('aria-pressed',selected);return e}
  function iris(){const art=document.createElement('img');art.alt='Iris';art.width=256;art.height=256;art.loading='eager';art.src=IrisHomeArt;return art}
- function setLanguage(l){save.language=l;document.documentElement.lang=l;persist();localize()}
+ function setLanguage(l){save.language=l;save.languageConfirmed=true;document.documentElement.lang=l;persist();localize()}
  function localize(){
   document.documentElement.lang=save.language||'en';
   $('game').setAttribute('aria-label',t('プリン収集ゲーム。WASD・矢印キー、または画面ドラッグで移動。','Pudding collecting game. Move with WASD, arrow keys or touch drag.'));
@@ -90,7 +90,7 @@
   if(typeof homeArt.decode==='function')homeArt.decode().catch(()=>{if(homeArt.complete&&!homeArt.naturalWidth)recoverHomeArt()});
  }
  warmHomeArt();
- function home(){selectMusic(homeMusic);if(!save.language){show('Language / 言語',btn('日本語',()=>{setLanguage('ja');home()}),btn('English',()=>{setLanguage('en');home()}));return}localize();
+ function home(){selectMusic(homeMusic);if(save.languageConfirmed!==true||!save.language){show('Language / 言語',btn('English',()=>{setLanguage('en');home()}),btn('日本語',()=>{setLanguage('ja');home()}));return}localize();
   const layout=text('div','','home-layout'),hero=text('div','','home-keyvisual');homeArt.alt=t('魔法を放つアイリスと空中のプリン','Iris casting magic among floating puddings');hero.append(homePicture);
   const puddings=text('div','','home-floating-puddings');puddings.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)puddings.append(text('span','','home-floating-pudding'));hero.append(puddings);
   const particles=text('div','','home-sparks');particles.setAttribute('aria-hidden','true');for(let i=0;i<7;i++)particles.append(text('i','✦'));hero.append(particles);
