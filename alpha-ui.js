@@ -5,7 +5,7 @@
  let raw;try{raw=localStorage.getItem(P.saveKey)}catch{}
  const build=root.SurvivorRelease||{debug:false,channel:'public',version:'Alpha v0.1.0',revision:'v45'};
  const debugEnabled=build.debug===true&&new URLSearchParams(location.search).get('debug')==='1';let debugReady=false,debugButtons=[];
- let save=P.load(raw),mode='normal',core='01',extra=[],onBegin=()=>{},onRetry=()=>{},context=null,report='';
+ let save=P.load(raw),mode='normal',core='01',extra=[],onBegin=()=>{},onRetry=()=>{},context=null;
  const persist=()=>{if(debugEnabled)return;try{localStorage.setItem(P.saveKey,JSON.stringify(save))}catch{}};
  if(!save.audioV13){save.bgm=.25;save.sfx=.8;save.audioV13=true;persist()}
  const t=(ja,en)=>save.language==='ja'?ja:en;
@@ -137,15 +137,13 @@
  const upgradeNames={damage:['魔力','魔法ダメージ +20%'],rate:['速射','攻撃速度 +15%'],speed:['俊足','移動速度 +10%'],range:['長射程','射程 +15%'],pickup:['プリン磁石','回収範囲 +25%'],maxHp:['体力','最大HP +20%'],heal:['甘い回復','最大HPの30%回復']};
  function upgradeText(u){return [label(u)+(u.nextRank>1?' Lv'+u.nextRank:''),u.nextRank>1?t(u.upgrade[u.nextRank-2].ja,u.upgrade[u.nextRank-2].en):brief(u)[0]]}
  function discover(ids,runMode){if(runMode==='test')return;for(const id of ids)if(!save.discovered.includes(id))save.discovered.push(id);persist()}
- function result(g,f,runMode,seed){pauseMusic();const ids=[...g.progress.build.selected];discover(ids,runMode);const newly=[];if(runMode!=='test'&&(g.time>=90||f.clear))save.runs++;persist();
+ function result(g,f,runMode){pauseMusic();const ids=[...g.progress.build.selected];discover(ids,runMode);const newly=[];if(runMode!=='test'&&(g.time>=90||f.clear))save.runs++;persist();
  const seconds=Math.floor(f.clear?(g.clearTime??g.time):g.time),minutes=Math.floor(seconds/60),time=(f.clear?String(minutes).padStart(2,'0'):minutes)+':'+String(seconds%60).padStart(2,'0');
- report=['Pudding Survivor '+build.version+(build.channel==='development'?' '+build.revision+' DEV':''),'Seed: '+seed,'Mode: '+runMode,'Result: '+(f.clear?'Clear':f.abandoned?'Ended early':'Defeated'),(f.clear?'Clear time: ':'Time: ')+time,'Level: '+g.progress.level,'Puddings: '+g.score,'Kills: '+f.stats.kills,'Peak kills / 0.35s: '+f.stats.peakKills,'Freeze / shatter: '+f.stats.freeze+' / '+f.stats.shatter,'Ultimate: '+f.stats.ultimate,'Direct / area damage: '+f.stats.direct+' / '+f.stats.area,'Equipment: '+ids.map(id=>id+' '+A.catalog.equipment.get(id).nameEn+' Lv'+g.progress.gearRanks[id]).join(', '),'Acquisition order: '+g.progress.history.map(a=>a.join('+')).join(' → '),'Device: '+(matchMedia('(pointer:coarse)').matches?'Touch':'PC'),'Feedback (fun / too strong or weak / bug / controls):'].join('\n');
  const list=text('div','','result-gear');for(const id of ids){const i=A.catalog.equipment.get(id),item=text('div','','result-item category-'+i.type);item.append(icon(i),text('span',label(i)),text('small','Lv. '+g.progress.gearRanks[id]));list.append(item)}
- const stats=text('div','','result-stats');for(const [name,value] of [[f.clear?t('クリアタイム','Clear time'):t('生存時間','Time survived'),time],[t('総討伐数','Total kills'),String(f.stats.kills)],[t('最終レベル','Final level'),String(g.progress.level)]]){const cell=text('div','','result-stat');cell.append(text('small',name),text('strong',value));stats.append(cell)}
+ const stats=text('div','','result-stats');for(const [name,value] of [[f.clear?t('クリアタイム','Clear time'):t('生存時間','Time survived'),time],[t('総討伐数','Total kills'),String(f.stats.kills)],[t('最終レベル','Final level'),String(g.progress.level)],[t('獲得プリン数','Puddings collected'),String(g.score)]]){const cell=text('div','','result-stat');cell.append(text('small',name),text('strong',value));stats.append(cell)}
  const won=f.clear,abandoned=!won&&f.abandoned;const banner=text('div','','result-illustration');if(!abandoned){banner.append(resultIllustration(won,won?t('プリンを抱きしめて喜ぶアイリス','Iris hugging a huge pudding'):t('空の皿を抱え泣くアイリス','Iris crying over an empty plate')));if(won){const confetti=text('div','','victory-confetti');confetti.setAttribute('aria-hidden','true');for(let i=0;i<12;i++)confetti.append(text('i',''));banner.append(confetti)}}
  const details=text('div','','result-details');details.append(stats,text('h2',t('獲得装備','Equipment')),list);
- const area=document.createElement('textarea');area.readOnly=true;area.value=report;area.hidden=true;const copy=btn(t('戦闘レポートをコピー','Copy battle report'),async()=>{try{await navigator.clipboard.writeText(report);copy.textContent=t('コピー済み','Copied')}catch{area.hidden=false;area.select()}},'paper-button report-copy');
- const actions=text('div','','result-actions');actions.append(btn(t('リトライ','Retry'),()=>{onRetry();selectMusic(homeMusic);selected=[];selectStage(0)},'paper-button primary'),btn(t('ホームへ','Home'),()=>{onRetry();home()}),copy,area);const playBgm=btn(t('BGMを再生','Play BGM'),retryResultMusic,'paper-button report-copy');playBgm.hidden=true;
+ const actions=text('div','','result-actions');actions.append(btn(t('リトライ','Retry'),()=>{onRetry();selectMusic(homeMusic);selected=[];selectStage(0)},'paper-button primary'),btn(t('ホームへ','Home'),()=>{onRetry();home()}));const playBgm=btn(t('BGMを再生','Play BGM'),retryResultMusic,'paper-button report-copy');playBgm.hidden=true;
  if(!abandoned)actions.append(playBgm);
  const bgmStatus=debugEnabled&&!abandoned?text('small','','result-bgm-status'):null;if(bgmStatus)actions.append(bgmStatus);
  details.append(actions);
