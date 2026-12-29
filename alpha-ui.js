@@ -137,14 +137,55 @@
  const upgradeNames={damage:['魔力','魔法ダメージ +20%'],rate:['速射','攻撃速度 +15%'],speed:['俊足','移動速度 +10%'],range:['長射程','射程 +15%'],pickup:['プリン磁石','回収範囲 +25%'],maxHp:['体力','最大HP +20%'],heal:['甘い回復','最大HPの30%回復']};
  function upgradeText(u){return [label(u)+(u.nextRank>1?' Lv'+u.nextRank:''),u.nextRank>1?t(u.upgrade[u.nextRank-2].ja,u.upgrade[u.nextRank-2].en):brief(u)[0]]}
  function discover(ids,runMode){if(runMode==='test')return;for(const id of ids)if(!save.discovered.includes(id))save.discovered.push(id);persist()}
+ // Render only the public result fields, using the existing result artwork.
+ function resultImageBlob(won,statRows,gearRows){
+  const art=resultImages[won?'victory':'defeat'];
+  const render=()=>{
+   if(!art.naturalWidth||!art.naturalHeight)throw new Error('Result artwork unavailable');
+   const canvas=document.createElement('canvas'),w=1200,rows=Math.ceil(gearRows.length/2),h=Math.max(760,420+rows*64+70);
+   canvas.width=w;canvas.height=h;const c=canvas.getContext('2d');if(!c)throw new Error('Canvas unavailable');
+   const ink='#291832',paper=won?'#fff3d6':'#e5d8ee',accent=won?'#f4ba45':'#9675ba';
+   c.fillStyle=ink;c.fillRect(0,0,w,h);c.fillStyle=paper;c.fillRect(16,16,w-32,h-32);
+   const put=(s,x,y,size,color=ink,weight=800,max=1000,align='left')=>{c.font=weight+' '+size+'px system-ui, sans-serif';c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(String(s),x,y,max)};
+   put('IRIS: PUDDING SURVIVOR',600,52,27,ink,900,1080,'center');
+   put(won?'VICTORY!':'GAME OVER',600,110,62,ink,950,1080,'center');
+   c.fillStyle=ink;c.fillRect(35,154,538,538);const fit=Math.min(530/art.naturalWidth,530/art.naturalHeight);
+   c.drawImage(art,39+(530-art.naturalWidth*fit)/2,158+(530-art.naturalHeight*fit)/2,art.naturalWidth*fit,art.naturalHeight*fit);
+   statRows.forEach(([label,value],i)=>{const x=594+(i%2)*286,y=158+Math.floor(i/2)*100;c.fillStyle=ink;c.fillRect(x,y,272,90);c.fillStyle='#fff9e2';c.fillRect(x+3,y+3,266,84);put(label,x+136,y+24,21,ink,750,245,'center');put(value,x+136,y+59,35,ink,900,245,'center')});
+   put(t('獲得装備','Equipment'),594,386,28,ink,900,560);
+   gearRows.forEach(([name,rank],i)=>{const x=594+(i%2)*286,y=420+Math.floor(i/2)*64;c.fillStyle=accent;c.fillRect(x,y,272,55);put(name,x+10,y+18,22,ink,800,250);put('Lv. '+rank,x+10,y+40,18,ink,700,250)});
+   put('Alpha v0.1.0 · Unofficial Fan Game',600,h-30,19,ink,600,1080,'center');
+   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG export failed')),'image/png'));
+  };
+  return art.complete&&art.naturalWidth?Promise.resolve().then(render):Promise.resolve().then(()=>art.decode()).then(render);
+ }
+ function resultShareActions(won,statRows,gearRows){
+  const status=text('small','','result-share-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.style.gridColumn='1/-1';status.hidden=true;
+  let cached=null;
+  const png=()=>cached||(cached=resultImageBlob(won,statRows,gearRows).catch(error=>{cached=null;throw error}));
+  const announce=value=>{status.textContent=value;status.hidden=false};
+  const filename='pudding-survivor-'+(won?'victory':'defeat')+'.png';
+  const copy=btn(t('結果画像をコピー','Copy result image'),async()=>{
+   copy.disabled=true;try{
+    if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw new Error('Clipboard image unsupported');
+    // Call write during the click gesture; the PNG may finish asynchronously (Safari).
+    await navigator.clipboard.write([new ClipboardItem({'image/png':png()})]);announce(t('画像をコピーしました','Image copied'));
+   }catch{announce(t('コピーできない場合は画像を保存してください','Copy unavailable. Use Save image instead.'))}finally{copy.disabled=false}
+  });
+  const download=btn(t('結果画像を保存','Save result image'),async()=>{
+   download.disabled=true;try{const blob=await png(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);announce(t('画像の保存を開始しました','Image download started'))}catch{announce(t('画像を保存できませんでした','Could not save image'))}finally{download.disabled=false}
+  });
+  return [copy,download,status];
+ }
  function result(g,f,runMode){pauseMusic();const ids=[...g.progress.build.selected];discover(ids,runMode);const newly=[];if(runMode!=='test'&&(g.time>=90||f.clear))save.runs++;persist();
  const seconds=Math.floor(f.clear?(g.clearTime??g.time):g.time),minutes=Math.floor(seconds/60),time=(f.clear?String(minutes).padStart(2,'0'):minutes)+':'+String(seconds%60).padStart(2,'0');
  const list=text('div','','result-gear');for(const id of ids){const i=A.catalog.equipment.get(id),item=text('div','','result-item category-'+i.type);item.append(icon(i),text('span',label(i)),text('small','Lv. '+g.progress.gearRanks[id]));list.append(item)}
- const stats=text('div','','result-stats');for(const [name,value] of [[f.clear?t('クリアタイム','Clear time'):t('生存時間','Time survived'),time],[t('総討伐数','Total kills'),String(f.stats.kills)],[t('最終レベル','Final level'),String(g.progress.level)],[t('獲得プリン数','Puddings collected'),String(g.score)]]){const cell=text('div','','result-stat');cell.append(text('small',name),text('strong',value));stats.append(cell)}
+ const statRows=[[f.clear?t('クリアタイム','Clear time'):t('生存時間','Time survived'),time],[t('総討伐数','Total kills'),String(f.stats.kills)],[t('最終レベル','Final level'),String(g.progress.level)],[t('獲得プリン数','Puddings collected'),String(g.score)]];
+ const stats=text('div','','result-stats');for(const [name,value] of statRows){const cell=text('div','','result-stat');cell.append(text('small',name),text('strong',value));stats.append(cell)}
  const won=f.clear,abandoned=!won&&f.abandoned;const banner=text('div','','result-illustration');if(!abandoned){banner.append(resultIllustration(won,won?t('プリンを抱きしめて喜ぶアイリス','Iris hugging a huge pudding'):t('空の皿を抱え泣くアイリス','Iris crying over an empty plate')));if(won){const confetti=text('div','','victory-confetti');confetti.setAttribute('aria-hidden','true');for(let i=0;i<12;i++)confetti.append(text('i',''));banner.append(confetti)}}
  const details=text('div','','result-details');details.append(stats,text('h2',t('獲得装備','Equipment')),list);
  const actions=text('div','','result-actions');actions.append(btn(t('リトライ','Retry'),()=>{onRetry();selectMusic(homeMusic);selected=[];selectStage(0)},'paper-button primary'),btn(t('ホームへ','Home'),()=>{onRetry();home()}));const playBgm=btn(t('BGMを再生','Play BGM'),retryResultMusic,'paper-button report-copy');playBgm.hidden=true;
- if(!abandoned)actions.append(playBgm);
+ if(!abandoned){actions.append(...resultShareActions(won,statRows,ids.map(id=>[label(A.catalog.equipment.get(id)),g.progress.gearRanks[id]])),playBgm);}
  const bgmStatus=debugEnabled&&!abandoned?text('small','','result-bgm-status'):null;if(bgmStatus)actions.append(bgmStatus);
  details.append(actions);
  const layout=text('div','','result-layout');if(!abandoned)layout.append(banner);layout.append(details);show(won?'VICTORY!':abandoned?t('戦闘終了','Run ended'):'GAME OVER',layout);panel.dataset.stage=won?'victory-v18':abandoned?'ended-v18':'defeat-v18';
