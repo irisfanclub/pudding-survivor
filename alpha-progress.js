@@ -16,6 +16,8 @@
  }
  // Allow only known save fields, never HTML, run state or arbitrary object keys.
  function validate(s){
+  // Early v1 saves predate stage progress and weapon unlocks.
+  if(s?.version===1)s={stage1Cleared:false,coreUnlocks:[],...s};
   const list=(key,ok)=>Array.isArray(s[key])&&s[key].length<=128&&s[key].every(id=>typeof id==='string'&&ok(id));
   const gear=id=>A.catalog.equipment.has(id)||id==='stat-move';
   if(!s||s.version!==1||!Number.isSafeInteger(s.runs)||s.runs<0||

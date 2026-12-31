@@ -499,3 +499,5 @@ body:has(#skip-lesson:not([hidden])) #reset{visibility:hidden}
 @media(pointer:coarse){#ultimate-guide small{display:none}}
 @media(max-height:500px){#lesson-note{top:5px;width:42vw;font-size:13px;padding:6px}#ultimate-guide>div{font-size:14px;padding:7px}}
 @media(prefers-reduced-motion:reduce){#ultimate-guide i{animation:none}}
+
+body:has(>.save-alert) #alpha-menu{bottom:calc(86px + env(safe-area-inset-bottom))}

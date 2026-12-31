@@ -138,7 +138,7 @@
   const support=text('aside','','fan-support');support.append(text('strong','Support Iris Fan Club!'));
   const link=text('a','','fan-youtube');link.href='https://www.youtube.com/@irisfanclub';link.target='_blank';link.rel='noopener noreferrer';link.append(text('span','▶','youtube-mark'),text('span','Iris Fan Club'));support.append(link);
   const codeRow=text('div','','fan-code');const copy=btn(t('コピー','Copy'),async()=>{try{await navigator.clipboard.writeText('IRISFC777');copy.textContent=t('コピー済み！','Copied!');setTimeout(()=>{if(copy.isConnected)copy.textContent=t('コピー','Copy')},1400)}catch{copy.textContent=t('コピーできません','Copy failed')}},'paper-button copy-code');copy.setAttribute('aria-live','polite');codeRow.append(text('span','Creator Code: IRISFC777'),copy);support.append(codeRow,text('small',t('Hero Wars: Alliance 公式Webショップ用のコードです。このゲーム内では使用できません。','For the Hero Wars: Alliance official web shop, not for use in this game.')));
-  show('Pudding Survivor',layout,support,text('small','v106','home-version'));body.firstElementChild.replaceChildren(text('span','Iris: ','title-iris'),text('span','Pudding Survivor','title-pudding'));panel.dataset.stage='home-v18';warmHomeArt();
+  show('Pudding Survivor',layout,support,text('small','v107','home-version'));body.firstElementChild.replaceChildren(text('span','Iris: ','title-iris'),text('span','Pudding Survivor','title-pudding'));panel.dataset.stage='home-v18';warmHomeArt();
  }
  const characterRoster=[{playable:true,art:iris,title:()=>t('アイリス','Iris'),detail:()=>t('魔法弾で自動攻撃','Auto-fires magic bolts')},{playable:false,art:()=>{const img=document.createElement('img');img.src='assets__mystery-portrait.png';img.alt='';img.width=256;img.height=256;return img},title:()=> 'COMING SOON'}];
  let selectedStage=1;
@@ -165,7 +165,7 @@
 
  let selected=[];
  const stageNames=[['メイン武器','Main weapon'],['攻撃補助','Attack support'],['生存能力','Survival']];
- const stageDescriptions=[['装備アイコンを選択して詳細を確認','Select an icon to view its details'],['2種類を選択','Choose two items'],['2種類を選択','Choose two items']];
+ const stageDescriptions=[['アイコンで詳細を開き、装備ボタンで決定','Tap an icon, then Equip this item'],['2種類を選択','Choose two items'],['2種類を選択','Choose two items']];
  const groupIds=k=>A.categories[k].ids,groupSelected=k=>selected.filter(id=>groupIds(k).includes(id)),required=k=>k===0?1:2;
  function steps(current){const el=text('div','','step-track');for(let k=0;k<3;k++){const group=groupSelected(k),skip=k===1&&selected.some(id=>id==='31'||id==='33'||id==='34'),cell=text('div',t(...stageNames[k]),'step step-'+k+(k===current?' current':'')+(group.length===required(k)||skip?' done':''));cell.append(text('small',skip?t('使用不可','Not allowed'):group.length+'/'+required(k)));el.append(cell)}return el}
  const secret=i=>i.unique&&!P.coreAvailable(save,i.id);
@@ -193,7 +193,7 @@
   const [note]=tip(2,ja+' プリンを集めてレベルアップ！',en+' Collect puddings to level up.');
   if(note){note.classList.add('battle-tip');document.body.append(note);setTimeout(()=>note.remove(),3000)}
  }
- function gearTile(i,onClick,chosen=false,locked=false){const b=btn('',onClick,'paper-card gear-tile category-'+i.type+(chosen?' selected':'')+(locked?' gear-locked':'')+(i.unique?' unique-gear':''));b.append(secret(i)?mysteryIcon():icon(i),text('strong',secret(i)?mysteryName():label(i)));if(locked)b.append(text('span',t('未解放','Locked'),'tile-lock'));b.setAttribute('aria-pressed',String(chosen));return b}
+ function gearTile(i,onClick,chosen=false,locked=false){const b=btn('',onClick,'paper-card gear-tile category-'+i.type+(chosen?' selected':'')+(locked?' gear-locked':'')+(i.unique?' unique-gear':''));b.append(secret(i)?mysteryIcon():icon(i),text('strong',secret(i)?mysteryName():label(i)));if(chosen)b.append(text('span',t('装備中','Equipped'),'tile-lock'));if(locked)b.append(text('span',t('未解放','Locked'),'tile-lock'));b.setAttribute('aria-pressed',String(chosen));return b}
  function gearDetail(i){const d=text('div','','gear-detail');if(!i){d.append(text('p',t('装備アイコンを選択してください','Select an equipment icon.')));return d}
   if(secret(i)){
    const title=text('div','','gear-detail-title');title.append(mysteryIcon(),text('strong',mysteryName()));
@@ -216,8 +216,8 @@
    for(const id of groupIds(k)){const i=A.catalog.equipment.get(id),b=gearTile(i,()=>{focus=id;redraw()},group.includes(id),!unlocks().includes(id));b.classList.toggle('focused',focus===id);a.append(b)}
    const i=A.catalog.equipment.get(focus),detail=gearDetail(i);d.replaceChildren(detail);
    if(i){const chosen=group.includes(i.id),allowed=available(i.id),canAdd=allowed&&(k===0||group.length<required(k));
-    const equip=btn(chosen?t('選択を解除','Remove'):t('装備する','Equip'),()=>{if(chosen)selected=selected.filter(id=>id!==i.id);else if(canAdd){if(k===0){selected=selected.filter(x=>!groupIds(0).includes(x));selected.unshift(i.id);selected=selected.filter(x=>!groupIds(1).includes(x)||A.valid([i.id,x]))}else selected.push(i.id)}redraw()});
-    equip.disabled=!chosen&&!canAdd;detail.append(equip);
+    const equip=btn(chosen?t('この装備を外す','Unequip'):t('これを装備する','Equip this item'),()=>{if(chosen)selected=selected.filter(id=>id!==i.id);else if(canAdd){if(k===0){selected=selected.filter(x=>!groupIds(0).includes(x));selected.unshift(i.id);selected=selected.filter(x=>!groupIds(1).includes(x)||A.valid([i.id,x]))}else selected.push(i.id)}redraw()});
+    equip.disabled=!chosen&&!canAdd;if(chosen||canAdd)detail.insertBefore(equip,detail.children[1]);
     if(!allowed&&!chosen)detail.append(text('small',unlocks().includes(i.id)?t('この武器には非対応','Not compatible with this weapon'):t('未解放の装備','Locked equipment'),'cost'));
     if(!chosen&&allowed&&k>0&&group.length===required(k))detail.append(text('small',t('別の装備を外してから選択','Remove another item first'),'cost'));
    }
@@ -325,7 +325,7 @@
  function recordKills(kills,runMode){if(runMode!=='normal'||kills<1000||P.coreAvailable(save,'05'))return;pendingUnlocks.push(...P.recordCoreUnlocks(save,{mode:runMode,kills}));persist()}
  function result(g,f,runMode,seed,stage=selectedStage){pauseMusic();const ids=[...g.progress.build.selected];discover(ids,runMode);const coreUnlocked=[...pendingUnlocks,...P.recordCoreUnlocks(save,{stage,clear:!!f.clear&&f.hp>0&&!f.abandoned,mode:runMode,kills:f.stats.kills,dragonDefeated:f.dragonDefeated})];pendingUnlocks=[];const stageUnlocked=P.recordStageClear(save,{stage,clear:!!f.clear&&f.hp>0&&!f.abandoned,mode:runMode});if(runMode!=='test'&&(g.time>=90||f.clear))save.runs++;persist();
  const seconds=Math.floor(f.clear?(g.clearTime??g.time):g.time),minutes=Math.floor(seconds/60),time=(f.clear?String(minutes).padStart(2,'0'):minutes)+':'+String(seconds%60).padStart(2,'0');
- report=['Pudding Survivor v106',t('結果','Result')+' · '+(f.clear?t('勝利','Victory'):f.abandoned?t('途中終了','Ended early'):t('敗北','Defeat')),stageTitle(stage),t('時間','Time')+' · '+time,'Lv. '+g.progress.level,t('プリン','Puddings')+' · '+g.score,t('撃破数','Kills')+' · '+f.stats.kills,ids.map(id=>label(A.catalog.equipment.get(id))+' Lv'+g.progress.gearRanks[id]).join(', ')].join('\n');
+ report=['Pudding Survivor v107',t('結果','Result')+' · '+(f.clear?t('勝利','Victory'):f.abandoned?t('途中終了','Ended early'):t('敗北','Defeat')),stageTitle(stage),t('時間','Time')+' · '+time,'Lv. '+g.progress.level,t('プリン','Puddings')+' · '+g.score,t('撃破数','Kills')+' · '+f.stats.kills,ids.map(id=>label(A.catalog.equipment.get(id))+' Lv'+g.progress.gearRanks[id]).join(', ')].join('\n');
  const list=text('div','','result-gear');for(const id of ids){const i=A.catalog.equipment.get(id),item=text('div','','result-item category-'+i.type);item.append(icon(i),text('span',label(i)),text('small','Lv. '+g.progress.gearRanks[id]));list.append(item)}
  const stats=text('div','','result-stats');for(const [name,value] of [[f.clear?t('クリアタイム','Clear time'):t('生存時間','Time survived'),time],[t('総討伐数','Total kills'),String(f.stats.kills)],[t('最終レベル','Final level'),String(g.progress.level)]]){const cell=text('div','','result-stat');cell.append(text('small',name),text('strong',value));stats.append(cell)}
  const won=f.clear,abandoned=!won&&f.abandoned;const banner=text('div','','result-illustration');if(!abandoned){banner.append(resultIllustration(won,won?t('プリンを抱きしめて喜ぶアイリス','Iris hugging a huge pudding'):t('空の皿を抱え泣くアイリス','Iris crying over an empty plate')));if(won){const confetti=text('div','','victory-confetti');confetti.setAttribute('aria-hidden','true');for(let i=0;i<12;i++)confetti.append(text('i',''));banner.append(confetti)}}
