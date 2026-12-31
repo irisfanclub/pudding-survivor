@@ -31,8 +31,12 @@
    else if(elapsed>=18&&n%5===0&&!e.knight){e.role='dash';e.actionAt=g.time+1}
    else if(elapsed>=25&&n%4===0&&!e.knight){e.role='swarm';e.hp=e.max=Math.max(1,Math.round(e.hp*.46));e.speed*=1.06}
    if(g.progress.catalog.data.trial)e.hp=e.max=Math.round(e.max*1.3);
+   if(E.court(this,g))e.hp=e.max=Math.max(1,Math.round(e.max*(e.role==='elite'||e.knight?70:65)/100));
   }
-  summon(g,x,y,role='swarm',hp=18,scaled=false){if(this.graveyardDebug)return;if(this.enemies.length>=E.enemyCap(this))return;const pos=E.safeSummon(g,x,y);if(!pos)return;if(g.progress.catalog.data.trial&&!scaled)hp=Math.round(hp*1.3);const e={x:pos.x,y:pos.y,type:'swordsman',knight:false,role,born:g.time,hp,max:hp,speed:125,contact:8,face:0,flash:0,age:0,lane:0};this.enemies.push(e);return e}
+  summon(g,x,y,role='swarm',hp=18,scaled=false){if(this.graveyardDebug)return;if(this.enemies.length>=E.enemyCap(this))return;const pos=E.safeSummon(g,x,y);if(!pos)return;if(g.progress.catalog.data.trial&&!scaled)hp=Math.round(hp*1.3);
+   // Split children already inherit their parent's reduced maximum.
+   if(!scaled&&E.court(this,g))hp=Math.max(1,Math.round(hp*(role==='elite'?70:65)/100));
+   const e={x:pos.x,y:pos.y,type:'swordsman',knight:false,role,born:g.time,hp,max:hp,speed:125,contact:8,face:0,flash:0,age:0,lane:0};this.enemies.push(e);return e}
   harm(g,amount,kind='attack',source={}){if(kind==='dragonContact'&&g.escapeUntil>g.time)return false;if(this.guard>0||!this.hp||this.ultimateBurst?.c.weapon==='counter'&&g.time<this.ultimateBurst.start+5)return false;this.contact(g,{type:'attack',attackKind:kind,boss:!!source.boss,role:source.role},amount);this.guard=.65;return true}
   bullet(x,y,a,speed=165,damage=ATTACK.fireball,source={boss:true}){if(this.hostile.length<110)this.hostile.push({kind:'fireball',x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,age:0,damage,radius:ATTACK.fireballRadius,source:{boss:!!source.boss,role:source.role}})}
   contact(g,e,damage){const before=this.hp;super.contact(g,e,Math.round(Math.round(damage*attackMultiplier(e))*(g.progress.catalog.data.trial?1.2:1)));const taken=before-this.hp,kind=e.attackKind||(e.boss?'bossContact':e.knight?'knightContact':'swordsmanContact');this.stats.damageTaken+=taken;if(taken){this.stats.received[kind]=(this.stats.received[kind]||0)+taken;this.damagePopups.push({x:g.x,y:g.y,t:0,value:taken});this.signal('hurt')}else if(before){this.stats.blocked[kind]=(this.stats.blocked[kind]||0)+1;this.damagePopups.push({x:g.x,y:g.y,t:0,value:0})}}
