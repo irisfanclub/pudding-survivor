@@ -3,7 +3,7 @@
  const grave=typeof module==='undefined'?root.SurvivorGraveyardCombat:require('./graveyard-combat');
  const levels=[[30,5,25],[35,7,30],[40,10,35],[45,12,40],[50,15,45]];
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
- const edge=(a,b)=>dist(a,b)-(b.dragon?120:b.archdemon?45:0);
+ const edge=(a,b)=>dist(a,b)-(b.dragon?120:b.archdemon?85:0);
  function recruit(b,g,e){
   const rank=g.progress.gearRanks.friends;
   if(!rank||e.boss||e.friend||e.recruited||e.hp>0)return;

@@ -5,7 +5,7 @@
  const PICKUP_RADIUS=typeof module!=='undefined'?require('./game').PICKUP:PICKUP;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  const face=a=>Math.abs(Math.cos(a))>Math.abs(Math.sin(a))?(Math.cos(a)<0?2:3):(Math.sin(a)<0?1:0);
- const CFG=Object.freeze({hp:10400,armor:.8,speed:165,summonHp:910,summonCap:8,lavaRadius:82,lavaLife:14,slowDuration:5,slowFactor:.65,roar:1.5,intro:4.2,death:4.5});
+ const CFG=Object.freeze({hp:8320,armor:.8,speed:165,summonHp:910,summonCap:8,lavaRadius:82,lavaLife:14,slowDuration:5,slowFactor:.65,roar:1.5,intro:4.2,death:4.5});
  const PATTERNS=[['demonFire','demonSweep','demonDive','demonFire','demonDash','demonDive'],['demonFire','demonDive','magma','demonFire','demonDash','demonSummon','demonFire','demonDive']];
  const spec={
   demonSweep:{life:.72,radius:175,half:1.05,damage:31},
@@ -19,7 +19,7 @@
   constructor(arena){super();this.arena=arena;this.horde=null;this.eventAt=Infinity;this.next=Infinity;this.bossReached=true;this.magma=[];this.slowUntil=0;this.stats.demonActions={};this.stats.demonPhases=0;this.started=false}
   start(g){if(this.started)return;this.started=true;this.cool=0;this.stats.demonActions={};this.stats.demonPhases=0;
    const x=clamp(g.x+130,this.arena.border+50,this.arena.w-this.arena.border-50),y=clamp(g.y+120,this.arena.border+50,this.arena.h-this.arena.border-50);
-   this.enemies.push({x,y,archdemon:true,boss:true,knight:true,type:'knight',phase:1,hp:CFG.hp,max:CFG.hp,speed:CFG.speed,contact:20,face:2,age:0,flash:0,actionAt:g.time+.65,recoverUntil:0,actionIndex:0,motion:'idle'});this.signal('boss')
+   this.enemies.push({x,y,archdemon:true,boss:true,knight:true,type:'knight',phase:1,hp:CFG.hp,max:CFG.hp,speed:CFG.speed,contact:17,face:2,age:0,flash:0,actionAt:g.time+.65,recoverUntil:0,actionIndex:0,motion:'idle'});this.signal('boss')
   }
   adjustDamage(g,e,v){if(!e.archdemon)return v;if(e.phase===1)return Math.min(v,e.hp-e.max/2);return Math.max(1,Math.round(v*CFG.armor))}
   hurt(g,e,...args){if(e.archdemon&&e.roarUntil>g.time)return null;const hit=super.hurt(g,e,...args);if(e.archdemon){e.kx=e.ky=0;if(hit?.dead)this.defeatedDemon={x:e.x,y:e.y,phase:e.phase,face:e.face,lift:e.diveLift||0};}if(e.archdemon&&e.hp&&e.phase===1&&e.hp<=e.max/2){e.phase=2;e.roarUntil=g.time+CFG.roar;e.actionAt=e.roarUntil+.45;e.actionIndex=0;e.telegraph=null;e.demonDash=null;e.dive=null;e.fireVolley=null;e.diveLift=0;e.motion='idle';e.sweepStart=undefined;e.kx=e.ky=0;e.frozenUntil=0;this.hazards=this.hazards.filter(h=>h.owner!==e);this.stats.demonPhases++;this.signal('boss')}return hit}
@@ -27,6 +27,7 @@
   attack(g,e,type){
    const a=angle(e,g),s=spec[type],p=type==='demonDive'?this.bounds(g.x,g.y,22):e;
    const h={...s,type,x:p.x,y:p.y,angle:a,t:0,owner:e};if(e.phase===2){h.life*=.82;if(type==='demonFire')h.half=.84;if(h.damage)h.damage=Math.round(h.damage*1.12)}
+   if(h.damage)h.damage*=.85;
    if(type==='demonDash'){const target=this.bounds(e.x+Math.cos(a)*s.length,e.y+Math.sin(a)*s.length);h.length=dist(e,target);h.angle=angle(e,target);if(h.length<50){e.actionAt=g.time+.4;return}}
    if(type==='magma'){const spots=[];for(let i=0;i<4;i++){const a=i*Math.PI*2/4+g.time*.17,r=i===0?0:145;spots.push(this.bounds(g.x+Math.cos(a)*r,g.y+Math.sin(a)*r,CFG.lavaRadius+5))}h.spots=spots;h.x=spots[0].x;h.y=spots[0].y}
    e.telegraph=h;e.motion=type==='demonSweep'?'sweep':'idle';if(type==='demonSweep')e.sweepStart=g.time;

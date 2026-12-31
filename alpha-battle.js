@@ -5,14 +5,15 @@
  const T=typeof module!=='undefined'?require('./trial'):root.SurvivorTrial;
  const E=typeof module!=='undefined'?require('./enemies'):root.SurvivorEnemies;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), ang=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
- // Ground-space hurtbox for Grave Dragon only; contact damage remains independent.
+ // Ground-space hurtbox for bosses; contact damage remains independent.
  const DRAGON_HIT_RADIUS=120,dragonRadius=e=>e.dragon?DRAGON_HIT_RADIUS:0;
- const edgeDistance=(p,e)=>Math.max(0,dist(p,e)-dragonRadius(e));
- const bodyRadius=(e,fallback=10)=>e.dragon?DRAGON_HIT_RADIUS:e.archdemon?45:fallback;
- const coneHit=(p,e,a,cone)=>{const d=dist(p,e),r=dragonRadius(e);return r&&d<=r||Math.abs(Math.atan2(Math.sin(ang(p,e)-a),Math.cos(ang(p,e)-a)))<=cone+(r?Math.asin(Math.min(1,r/d)):0)+1e-9};
+ const bossRadius=e=>e.archdemon?85:dragonRadius(e);
+ const edgeDistance=(p,e)=>Math.max(0,dist(p,e)-bossRadius(e));
+ const bodyRadius=(e,fallback=10)=>bossRadius(e)||fallback;
+ const coneHit=(p,e,a,cone)=>{const d=dist(p,e),r=bossRadius(e);return r&&d<=r||Math.abs(Math.atan2(Math.sin(ang(p,e)-a),Math.cos(ang(p,e)-a)))<=cone+(r?Math.asin(Math.min(1,r/d)):0)+1e-9};
  const punchHits=(p,e,a,range,cone)=>{
   if(!e.hp||e.dragon&&e.airborne)return false;
-  const d=dist(p,e),r=dragonRadius(e),delta=Math.abs(Math.atan2(Math.sin(ang(p,e)-a),Math.cos(ang(p,e)-a)));
+  const d=dist(p,e),r=bossRadius(e),delta=Math.abs(Math.atan2(Math.sin(ang(p,e)-a),Math.cos(ang(p,e)-a)));
   if(!r)return d<=range+bodyRadius(e,0)&&delta<=cone+1e-9;
   if(delta<=cone)return d<=range+r;
   const edge=delta-cone,k=clamp(d*Math.cos(edge),0,range);
@@ -264,7 +265,7 @@
     this.spinAngle=this.spinning?(this.spinAngle||0)+dt*(this.spinBoost?26:7+Math.min(1,this.running/2)*10):0;
    }
    const candidates=this.graveCombat?this.graveCombat.tick(this,g,v,dt):E.move(this,g,v,dt);if(!this.hp)return;
-   const target=candidates.filter(x=>x.visible&&x.enemy.hp&&Math.max(0,x.distance-dragonRadius(x.enemy))<c.range).sort((a,b)=>(g.progress.catalog.data.trial?Number(!!b.enemy.boss)-Number(!!a.enemy.boss):0)||a.distance-b.distance)[0]?.enemy;
+   const target=candidates.filter(x=>x.visible&&x.enemy.hp&&Math.max(0,x.distance-bossRadius(x.enemy))<c.range).sort((a,b)=>(g.progress.catalog.data.trial?Number(!!b.enemy.boss)-Number(!!a.enemy.boss):0)||a.distance-b.distance)[0]?.enemy;
    if(c.weapon==='escape')this.burnTrail(g,c);else if(c.weapon==='spin'){if(this.spinning)this.spinAttack(g,c)}else if(c.weapon==='orb'){if(this.shots.some(p=>p.visual==='orb-ultimate')){this.orbPoints=[];this.orbField=null;this.orbTime=g.time}else this.orbit(g,c)}else if(c.weapon!=='counter'&&this.cool<=0&&(target||c.weapon==='punch')&&this.fire(g,target,c)){let interval=g.progress.build.skill('magicBolt').cooldown*c.interval/Math.max(.001,g.progress.factor('rate'));if(c.desperate&&this.hp/this.maxHp<.35)interval*=.75;if(c.feast&&this.hp===this.maxHp)interval*=.8;this.cool=Math.max(c.weapon==='blade'||c.weapon==='punch'?1/60:g.progress.catalog.data.trial?.12:.18,interval)}
    this.delayed=this.delayed.filter(d=>{if(d.when>g.time)return true;for(let i=0;i<(d.cast.c.echoCount||1);i++)this.spawnShot(g,d.cast,g,d.angle+(d.cast.c.weapon==="blade"?i:(i-((d.cast.c.echoCount||1)-1)/2))*.25,d.cast.c.echoFactor||.55,true);return false});
    const batch=[...this.shots];const alive=new Set();this.remote=0;this.remoteXp=0;
