@@ -5,7 +5,7 @@
  const PICKUP_RADIUS=typeof module!=='undefined'?require('./game').PICKUP:PICKUP;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  const face=a=>Math.abs(Math.cos(a))>Math.abs(Math.sin(a))?(Math.cos(a)<0?2:3):(Math.sin(a)<0?1:0);
- const CFG=Object.freeze({hp:10000,armor:.8,speed:165,summonHp:1000,summonCap:8,lavaRadius:82,lavaLife:14,slowDuration:5,slowFactor:.65,roar:1.5,intro:4.2,death:4.5});
+ const CFG=Object.freeze({hp:13000,armor:.8,speed:165,summonHp:1300,summonCap:8,lavaRadius:82,lavaLife:14,slowDuration:5,slowFactor:.65,roar:1.5,intro:4.2,death:4.5});
  const PATTERNS=[['demonFire','demonSweep','demonDive','demonFire','demonDash','demonDive'],['demonFire','demonDive','magma','demonFire','demonDash','demonSummon','demonFire','demonDive']];
  const spec={
   demonSweep:{life:.72,radius:175,half:1.05,damage:31},

@@ -18,8 +18,16 @@ class Battle{
   e.hp=Math.max(0,e.hp-damage);if(e.hp<1e-8)e.hp=0;
   const a=Math.atan2(e.y-oy,e.x-ox),push=def.knockback*(splash?c.splashPush:1);
   e.kx=Math.cos(a)*push;e.ky=Math.sin(a)*push;e.flash=c.flash;
-  const hit={x:e.x,y:e.y,t:0,damage,splash,dead:!e.hp,knight:e.knight};this.hits.push({...hit});this.bursts.push(hit);
-  if(!e.hp)g.puddings.push({x:Math.max(36,Math.min(2364,e.x)),y:Math.max(42,Math.min(1968,e.y)),phase:0,drop:true});
+  const hit={x:e.x,y:e.y,t:0,damage,splash,friend:!!ctx.friend,dead:!e.hp,knight:e.knight};this.hits.push({...hit});this.bursts.push(hit);
+  if(!e.hp){
+   const reduced=g.progress.catalog.data.trial&&!this.arena&&!this.graveyardDebug&&!e.boss;
+   const probability=e.dropChance??(reduced?.3:1);
+   if(!g.puddingClosed&&(probability===1||g.random()<probability)){
+    // Preserve the first two upgrades, then slow XP growth in the courtyard only.
+    const courtyardDrop=reduced&&BattleDependencies.enemy.court(this,g)&&e.dropXp==null;
+    if(courtyardDrop)this.courtDrops=(this.courtDrops||0)+1;
+    const p={x:Math.max(36,Math.min(2364,e.x)),y:Math.max(42,Math.min(1968,e.y)),phase:0,drop:true,xp:e.dropXp??(courtyardDrop&&this.courtDrops>18 ? .6 : reduced ? 1/.3 : 1)};if(g.debugDropPlacement)Object.assign(p,g.debugDropPlacement(p));g.puddings.push(p)}
+  }
   const event={...ctx,battle:this,g,enemy:e,hit,damage,splash};this.dispatch('hit',event);if(hit.dead)this.dispatch('kill',event);return hit
  }
  tick(g,v,dt){
