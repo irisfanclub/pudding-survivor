@@ -30,7 +30,12 @@
   if(s?.version===1)s={stage1Cleared:false,coreUnlocks:[],...s};
   const list=(key,ok)=>Array.isArray(s[key])&&s[key].length<=128&&s[key].every(id=>typeof id==='string'&&ok(id));
   const gear=id=>id==='blood'||id==='iv'||A.catalog.equipment.has(id)||id==='stat-move';
-  if(!s||s.version!==1||!Number.isSafeInteger(s.runs)||s.runs<0||
+  if(s&&typeof s==='object'){
+   for(const key of ['gems','gold'])if(key in s&&(!Number.isSafeInteger(s[key])||s[key]<0))throw Error('Invalid currency');
+   if('playerNumber'in s&&s.playerNumber!==0&&(!Number.isInteger(s.playerNumber)||s.playerNumber<100000||s.playerNumber>999999))throw Error('Invalid number');
+   if('playerName'in s&&(typeof s.playerName!=='string'||Array.from(s.playerName).length>12||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(s.playerName)))throw Error('Invalid name');
+  }
+  if(!s||('puddingCount'in Object(s)&&(!Number.isSafeInteger(s.puddingCount)||s.puddingCount<0))||s.version!==1||!Number.isSafeInteger(s.runs)||s.runs<0||
     typeof s.stage1Cleared!=='boolean'||('dorianDrain'in s&&(!Number.isFinite(s.dorianDrain)||s.dorianDrain<0||s.dorianDrain>drainTarget))||![null,'ja','en'].includes(s.language)||
     ![s.bgm,s.sfx].every(n=>Number.isFinite(n)&&n>=0&&n<=1)||
     !list('unlocked',gear)||!list('coreUnlocks',id=>gated.includes(id))||
@@ -50,16 +55,28 @@
   if(current.trainingOffered)next.trainingOffered=true;
   next.guideMask|=current.guideMask;
   next.runs=Math.max(current.runs,next.runs);
+  next.puddingCount=Math.max(current.puddingCount||0,next.puddingCount||0);
+  if(!next.playerNumber){next.playerNumber=current.playerNumber||0;next.playerName=current.playerName||''}
+  for(const key of ['gems','gold'])next[key]=Math.max(current[key]||0,next[key]||0);
   return next
  }
- function store(storage,candidate,replaceDamaged=false){
+ function store(storage,candidate,replaceDamaged=false,{keepProfile=false,earned=0}={}){
   const raw=storage.getItem(saveKey);
   let next=validate(candidate);
   if(raw!==null){
    let prior;
    try{prior=validate(JSON.parse(raw))}catch(err){if(!replaceDamaged)throw err}
-   if(prior)next=merge(prior,next);
+   if(prior){
+    next=merge(prior,next);
+    // A stale tab updating audio or progress must not undo a newer rename.
+    if(keepProfile&&prior.playerNumber){
+     next.playerName=prior.playerName;
+     next.playerNumber=prior.playerNumber;
+    }
+   }
   }
+  if(!Number.isSafeInteger(earned)||earned<0)throw Error('Invalid run total');
+  next.puddingCount=Math.min(Number.MAX_SAFE_INTEGER,next.puddingCount+earned);
   const value=JSON.stringify(next);
   storage.setItem(saveKey,value);
   if(storage.getItem(saveKey)!==value)throw Error('Save not confirmed');
@@ -79,9 +96,9 @@
   if(f?.game!=='Pudding Survivor'||f.format!==1||typeof f.checksum!=='string'||await digest(f.data)!==f.checksum)throw Error('Invalid backup');
   return validate(f.data)
  }
- function fresh(){return {version:1,guideMask:0,unlocked:[...A.initial],discovered:[],runs:0,dorianDrain:0,stage1Cleared:false,coreUnlocks:[],language:null,bgm:.6,sfx:.6}}
+ function fresh(){return {version:1,guideMask:0,unlocked:[...A.initial],discovered:[],runs:0,puddingCount:0,playerName:'',playerNumber:0,gems:0,gold:0,dorianDrain:0,stage1Cleared:false,coreUnlocks:[],language:null,bgm:.6,sfx:.6}}
  const migrateGearId=id=>id==='stat-move'?'24':id;
- function load(raw){try{const s=JSON.parse(raw);if(s?.version!==1)return fresh();return {...fresh(),...s,dorianDrain:Number.isFinite(s.dorianDrain)?Math.min(drainTarget,Math.max(0,s.dorianDrain)):0,unlocked:[...new Set([...A.initial,...(Array.isArray(s.unlocked)?s.unlocked:[]).map(migrateGearId)].filter(id=>A.catalog.equipment.has(id)))],discovered:[...new Set((Array.isArray(s.discovered)?s.discovered:[]).map(migrateGearId).filter(id=>id==="blood"||id==="iv"||A.catalog.equipment.has(id)||gated.includes(id)||/^stat-(power|rate|range|hp|armor|regen|pickup)$/.test(id)))],coreUnlocks:[...new Set([...(Array.isArray(s.coreUnlocks)?s.coreUnlocks:[]),...(s.stage1Cleared===true?['06']:[])].filter(id=>gated.includes(id)))],runs:Number.isSafeInteger(s.runs)&&s.runs>=0?s.runs:0,stage1Cleared:s.stage1Cleared===true,language:['ja','en'].includes(s.language)?s.language:null,bgm:typeof s.bgm==='number'?Math.max(0,Math.min(1,s.bgm)):.6,sfx:typeof s.sfx==='number'?Math.max(0,Math.min(1,s.sfx)):.6}}catch{return fresh()}}
+ function load(raw){try{const s=JSON.parse(raw);if(s?.version!==1)return fresh();return {...fresh(),...s,puddingCount:Number.isSafeInteger(s.puddingCount)&&s.puddingCount>=0?s.puddingCount:0,dorianDrain:Number.isFinite(s.dorianDrain)?Math.min(drainTarget,Math.max(0,s.dorianDrain)):0,unlocked:[...new Set([...A.initial,...(Array.isArray(s.unlocked)?s.unlocked:[]).map(migrateGearId)].filter(id=>A.catalog.equipment.has(id)))],discovered:[...new Set((Array.isArray(s.discovered)?s.discovered:[]).map(migrateGearId).filter(id=>id==="blood"||id==="iv"||A.catalog.equipment.has(id)||gated.includes(id)||/^stat-(power|rate|range|hp|armor|regen|pickup)$/.test(id)))],coreUnlocks:[...new Set([...(Array.isArray(s.coreUnlocks)?s.coreUnlocks:[]),...(s.stage1Cleared===true?['06']:[])].filter(id=>gated.includes(id)))],runs:Number.isSafeInteger(s.runs)&&s.runs>=0?s.runs:0,stage1Cleared:s.stage1Cleared===true,language:['ja','en'].includes(s.language)?s.language:null,bgm:typeof s.bgm==='number'?Math.max(0,Math.min(1,s.bgm)):.6,sfx:typeof s.sfx==='number'?Math.max(0,Math.min(1,s.sfx)):.6}}catch{return fresh()}}
  function stageAvailable(save,stage){return stage===1||stage===2&&save.stage1Cleared===true}
  function recordStageClear(save,{stage,clear,mode}){if(mode!=='normal'||stage!==1||clear!==true||save.stage1Cleared)return false;save.stage1Cleared=true;return true}
  function recordCoreUnlocks(save,{stage,clear,mode,kills,dragonDefeated}){if(mode!=='normal')return [];const unlocked=[];save.coreUnlocks??=[];for(const [id,ok] of [['06',stage===1&&clear===true],['05',kills>=1000],['31',stage===2&&clear===true&&dragonDefeated===true]])if(ok&&!save.coreUnlocks.includes(id)){save.coreUnlocks.push(id);unlocked.push(id)}return unlocked}
