@@ -187,7 +187,7 @@
   show(t('訓練クリア！','Training complete!'),text('p',t('魔力が100%になったら右下のボタンで魔力解放！','At 100% power, use the RAMPAGE button at the bottom right!')),
    btn(t('プレイ開始','Play'),chooseStage,'paper-button primary'),btn(t('ホームへ','Home'),home))
  }
- const version=134;
+ const version=135;
  let welcoming=true;
  const heroKey='pudding-survivor:last-hero';
  try{if(welcoming&&dorianOpen()&&localStorage.getItem(heroKey)==='dorian')hero='dorian'}catch{}
@@ -252,7 +252,7 @@
   let current,swapping=false,start;
   function paint(dir=0){
    const entry=roster.find(c=>c.id===hero)||roster[0];
-   hero=entry.id;avatar.replaceChildren(entry.art());avatar.title=entry.title();
+   hero=entry.id;avatar.replaceChildren(...avatar.querySelectorAll('.ivory-frame'),entry.art());avatar.title=entry.title();
    const film=document.createElement('video'),path='assets__lounge__'+art[hero];
    film.muted=film.defaultMuted=film.loop=film.playsInline=film.autoplay=true;
    film.poster=path+'.webp';film.src=path+'.mp4';film.setAttribute('aria-label',entry.title());
@@ -278,19 +278,42 @@
   stage.onpointercancel=()=>start=null;
   stage.onpointerup=e=>{if(!start)return;const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;
    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))cycle(dx<0?1:-1);else current.play().catch(()=>{})};
-  const motifs={
-   gem:'<path fill="#2660be" d="M3 24L16 8H48L61 24L32 57Z"/><path fill="#62eaff" d="M3 24L16 8H48L61 24Z"/><path fill="#38b8fb" d="M17 24L32 8L47 24L32 57Z"/><path d="M4 24H60" stroke-width="2"/><path d="M13 20L19 13H25" stroke="#fff" stroke-width="4"/>',
-   gold:'<circle fill="#b56521" cx="32" cy="34" r="28"/><circle fill="#ffdb58" cx="31" cy="30" r="26"/><circle fill="#ee9b22" stroke="#ab581b" cx="31" cy="30" r="19"/><path fill="#fff293" stroke="#ad5b18" stroke-width="2" d="M31 13L36 25L47 30L36 35L31 47L26 35L15 30L26 25Z"/><path stroke="#fff7ad" stroke-width="4" d="M11 21Q16 10 28 8"/>',
-   news:'<path fill="#b55832" d="M19 34L23 55Q25 61 35 55L29 33Z"/><path fill="#ffd78a" d="M7 22H25V41H7Q1 32 7 22Z"/><path fill="#f85c45" d="M19 22Q36 19 46 6L52 50Q35 40 19 41Z"/><path stroke="#ffce90" d="M25 26L39 20"/><ellipse transform="rotate(-9 48 28)" fill="#ffdb87" cx="48" cy="28" rx="10" ry="23"/><ellipse fill="#80233b" cx="49" cy="28" rx="5" ry="14"/><path stroke="#ffda72" d="M8 9L14 14M23 4L24 11"/>',
-   pudding:'<ellipse cx="32" cy="49" rx="29" ry="9" fill="#fff2d2"/><path fill="#ffbc38" d="M11 44L18 16H46L53 44Q32 55 11 44Z"/><ellipse fill="#ad4420" cx="32" cy="16" rx="14" ry="6"/><path stroke="#fff5aa" d="M22 27L19 39"/>',
-   book:'<path fill="#9a71cd" d="M5 14L30 8L56 15V54L31 49L5 55Z"/><path fill="#fff0c1" d="M32 49Q22 41 9 45V8Q24 5 32 13Q43 5 55 8V45Q42 41 32 49Z"/><path d="M32 14V47M15 19L25 21M15 27L25 29M39 21L49 18M39 29L49 26" stroke="#985832"/><path fill="#de3e4e" d="M39 36H47V56L43 52L39 56Z"/>',
-   bag:'<path fill="#ac5837" d="M12 53V22Q12 9 32 9T52 22V53Q32 60 12 53Z"/><path d="M24 9Q32-2 40 9M13 33H5V49H13M51 33H59V49H51" fill="#ed984b"/><path fill="#ec994c" d="M10 16H54V30Q32 43 10 30Z"/><path fill="#713343" d="M19 40H45V52H19Z"/><path fill="#70f3c5" d="M32 17L41 27L32 37L23 27Z"/>',
-   quest:'<path fill="#ffedb2" d="M8 6L19 9L51 46L46 51L9 19Z"/><path fill="#f49948" d="M33 45L45 33L50 38L38 50ZM42 48L48 42L59 54L54 59Z"/><path fill="#e2fbff" d="M56 5L54 19L21 51L13 43L45 10Z"/><path fill="#ffd24c" d="M7 36L13 31L33 51L28 57ZM5 54L16 43L21 48L10 60Z"/><circle cx="20" cy="44" r="5" fill="#e04b40"/>',
-   medal:'<path style="filter:grayscale(.85)" fill="#ffe39a" d="M18 13H4Q5 36 23 34M46 13H60Q59 36 41 34M15 7H49Q48 36 36 39V48L48 52V57H16V52L28 48V39Q16 36 15 7Z"/><path stroke="#321d12" stroke-width="10" d="M36 36V29A8 8 0 0 1 52 29V36"/><path stroke="#ffdf27" stroke-width="5" d="M36 36V29A8 8 0 0 1 52 29V36"/><rect x="29" y="34" width="30" height="25" rx="5" fill="#ffdf27" stroke="#321d12"/><circle cx="44" cy="44" r="3.7" fill="#321d12" stroke="none"/><path stroke="#321d12" stroke-width="4" d="M44 46V52"/>',
-   menu:'<path stroke="#fff1c4" stroke-width="5" d="M13 17H51M13 32H51M13 47H51"/>',
-   arrow:'<path fill="#ffdc83" d="M18 8L49 32L18 56L18 43L31 32L18 21Z"/>'
-  };
-  function iconArt(id){const el=text('span','','room-icon');el.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="#361c25" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">'+motifs[id]+'</svg>';return el}
+  function decorate(room){
+   let seq=0;
+   for(const node of room.querySelectorAll('.room-btn,.room-player,.room-face,.room-count')){
+    const face=node.matches('.room-face'),red=node.matches('.quest'),wide=node.matches('.room-player'),coin=node.matches('.room-count'),nav=node.closest('nav'),locked=node.matches('.medal');
+    const w=wide?560:coin?202:120,h=wide?100:coin?82:nav?140:node.matches('.news')?136:120,x=w/2,y=h/2;
+    const uid='ivory'+seq++,url=id=>'url(#'+uid+id+')';
+    const gradient=(id,colors)=>'<linearGradient id="'+uid+id+'" x2="0" y2="1">'+colors.map((c,i)=>'<stop offset="'+(i/(colors.length-1))+'" stop-color="#'+c+'"/>').join('')+'</linearGradient>';
+    const base=red?['ff7772','a80824','850c1d','600316','ba1529']:locked?['f6edde','dfd5c4','c6b9ad','a49590']:['ffffff','fff5de','f5e7d0','e6cfb5','fff0d0'];
+    let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true" class="ivory-frame"><defs>'+gradient('g',['fffac2','ffb739','fff6ab','bf6616','ffdb67','9c5017','ffef92'])+gradient('b',base)+'</defs>';
+    function plate(i,fill,line,sw){
+     const c=coin?16:wide?12:red?20:13,shape=face?'<circle cx="60" cy="60" r="'+(60-i)+'"':'<path d="M'+(i+c)+' '+i+' H'+(w-i-c)+' Q'+(w-i-c*.7)+' '+(i+c*.7)+' '+(w-i)+' '+(i+c)+' V'+(h-i-c)+' Q'+(w-i-c*.7)+' '+(h-i-c*.7)+' '+(w-i-c)+' '+(h-i)+' H'+(i+c)+' Q'+(i+c*.7)+' '+(h-i-c*.7)+' '+i+' '+(h-i-c)+' V'+(i+c)+' Q'+(i+c*.7)+' '+(i+c*.7)+' '+(i+c)+' '+i+'Z"';
+     svg+=shape+' stroke-linejoin="round" fill="'+fill+'" stroke="'+line+'" stroke-width="'+sw+'"/>';
+    }
+    plate(4,url('g'),'#361521',4);plate(6,'none','#fff3a5',1.6);plate(10,url('b'),'#683018',2.6);plate(13,'none',red?'#ec4443':'#fff9ed',2);
+    function jewel(a,b,k){
+     svg+='<g transform="translate('+a+' '+b+') scale('+k+')"><path d="M0 -13L13 0L0 13L-13 0Z" fill="'+url('g')+'" stroke="#491a12" stroke-width="1.7"/><path d="M0 -7L6 0L0 7L-6 0Z" fill="#c30325" stroke="#721018" stroke-width="1.6"/><path d="M0 -6L-5 0L0 -1L4 0Z" fill="#ff6464"/><circle cx="-1.5" cy="-2" r="1.3" fill="white"/></g>'
+    }
+    if(!coin&&!face)for(const [a,b,u,v] of [[0,0,1,1],[w,0,-1,1],[0,h,1,-1],[w,h,-1,-1]]){
+     svg+='<path transform="translate('+a+' '+b+') scale('+u+' '+v+')" d="M5 22L6 6L22 5L15 10L11 11Z" fill="'+url('g')+'" stroke="#864013" stroke-width="1.2"/>'
+    }
+    if(!coin)jewel(x,6,red?1.32:wide?1.4:face?1:.74);
+    if(!wide&&!coin)jewel(x,h-6,red?1:.69);
+    if(red||face||node.matches('.news')){jewel(6,y,.77);jewel(w-6,y,.77)}
+    if(coin&&node.previousElementSibling)jewel(0,y,1.08);
+    node.insertAdjacentHTML('afterbegin',svg+'</svg>');
+   }
+  }
+  function iconArt(id){
+   const el=text('span','','room-icon');
+   el.setAttribute('aria-hidden','true');
+   if(id==='menu'||id==='arrow'){
+    const d=id==='menu'?'M12 16H52M12 32H52M12 48H52':'M21 9L45 32L21 55';
+    el.innerHTML='<svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'" stroke="#37110c" stroke-width="7"/><path d="'+d+'" stroke="#74371e" stroke-width="3"/></svg>'
+   }else el.classList.add('room-sprite','i-'+id);
+   return el
+  }
   function action(id,name,fn){
    const b=btn('',fn,'room-btn '+id);b.setAttribute('aria-label',name);b.append(iconArt(id));return b
   }
@@ -321,6 +344,7 @@
   room.append(bar,nav);
   addNotices(room,action);
   if(roster.length>1)room.append(action('arrow',t('キャラ切替','Switch hero'),()=>cycle(1)));
+  decorate(room);
   refreshName=bar.refreshName;
   }
  }
@@ -331,7 +355,7 @@
   const nameButton=btn('',editName,'room-player');
   function displayName(){
    const value=save.playerName||fallback();
-   nameButton.replaceChildren(text('b',value),text('span','✎'));
+   nameButton.replaceChildren(...nameButton.querySelectorAll('.ivory-frame'),text('b',value),text('span',''));
    nameButton.setAttribute('aria-label',t('名前変更','Edit name')+' · '+value)
   }
   function editName(){
@@ -364,6 +388,8 @@
    const counter=text('div','','room-count'),full=amount.toLocaleString();
    counter.title=label+' '+full;counter.setAttribute('aria-label',counter.title);
    const value=full.length>7?new Intl.NumberFormat(t('ja','en'),{notation:'compact',maximumSignificantDigits:3}).format(amount):full;
+   if(value.length>4)counter.classList.add('long');
+   if(value.length>6)counter.classList.add('longer');
    counter.append(iconArt(id),text('span',value));wallet.append(counter)
   }
   profile.append(nameButton,wallet);
