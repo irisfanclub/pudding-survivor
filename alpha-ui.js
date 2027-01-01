@@ -187,7 +187,10 @@
   show(t('訓練クリア！','Training complete!'),text('p',t('魔力が100%になったら右下のボタンで魔力解放！','At 100% power, use the RAMPAGE button at the bottom right!')),
    btn(t('プレイ開始','Play'),chooseStage,'paper-button primary'),btn(t('ホームへ','Home'),home))
  }
- const version=133;
+ const version=134;
+ let welcoming=true;
+ const heroKey='pudding-survivor:last-hero';
+ try{if(welcoming&&dorianOpen()&&localStorage.getItem(heroKey)==='dorian')hero='dorian'}catch{}
  const noticeKey='pudding-survivor:news-read';
  let readNotice=0;
  try{readNotice=Number(localStorage.getItem(noticeKey))||0}catch{}
@@ -231,7 +234,18 @@
    readNotice=latest;try{localStorage.setItem(noticeKey,String(latest))}catch{}
   }
  }
- function home(){selectMusic(homeMusic);if(!save.language){show('Language / 言語',btn('日本語',()=>{setLanguage('ja');home()}),btn('English',()=>{setLanguage('en');home()}));return}localize();if(!save.trainingOffered&&!save.runs&&!save.ultimateTutorialDone&&!save.guideMask){trainingIntro();return}
+ function onboarding(){
+  if(!save.language){show('Language / 言語',btn('日本語',()=>{setLanguage('ja');home()}),btn('English',()=>{setLanguage('en');home()}));return true}
+  localize();
+  if(!save.trainingOffered&&!save.runs&&!save.ultimateTutorialDone&&!save.guideMask){trainingIntro();return true}
+  return false
+ }
+ function home(){
+  if(!welcoming){
+   selectMusic(homeMusic);
+   
+   if(onboarding())return
+  }
   const room=text('div','','lounge'),stage=text('div','','room-scene'),avatar=text('div','','room-face');
   const roster=characterRoster.filter(c=>c.playable&&(c.id!=='dorian'||dorianOpen()));
   const art={iris:'Iris_home_Blender_v3',dorian:'Dorian_home_Blender_v5'};
@@ -257,6 +271,7 @@
   function cycle(dir){
    if(swapping||roster.length<2)return;
    hero=roster[(roster.findIndex(c=>c.id===hero)+dir+roster.length)%roster.length].id;
+   try{localStorage.setItem(heroKey,hero)}catch{}
    sound('select');paint(dir)
   }
   stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY]};
@@ -279,15 +294,35 @@
   function action(id,name,fn){
    const b=btn('',fn,'room-btn '+id);b.setAttribute('aria-label',name);b.append(iconArt(id));return b
   }
+  room.append(stage);
+  show('',room);body.firstElementChild.remove();panel.dataset.stage='lounge';paint();
+  if(welcoming){
+   stage.inert=true;
+   const gate=btn('',()=>{
+    if(!welcoming)return;
+    welcoming=false;selectMusic(homeMusic);current.play().catch(()=>{});
+    gate.disabled=true;
+    if(onboarding())return;
+    stage.inert=false;controls();room.classList.add('arrive');
+    setTimeout(()=>{gate.remove();room.classList.remove('arrive')},510)
+   },'start-gate');
+   gate.setAttribute('aria-label','TAP TO START');
+   const logo=text('span','Pudding','start-logo');
+   logo.append(text('span','SURVIVOR'));
+   gate.append(logo,text('span','TAP TO START','start-call'),text('span','v'+version,'start-version'));
+   room.append(gate)
+  }else controls();
+  function controls(){
   const bar=profileBar(room,avatar,action,iconArt);
   const nav=text('nav','','room-nav');
   for(const [key,name,fn] of [['book',t('図鑑','Codex'),book],['quest',t('冒険','Adventure'),()=>{mode='normal';chooseStage()}],['bag',t('所持品','Inventory'),inventory],['medal',t('実績','Awards'),null]]){
    const b=action(key,name,fn);b.append(text('span',name));b.disabled=!fn;nav.append(b)
   }
-  room.append(stage,bar,nav);
+  room.append(bar,nav);
   addNotices(room,action);
   if(roster.length>1)room.append(action('arrow',t('キャラ切替','Switch hero'),()=>cycle(1)));
-  show('',room);body.firstElementChild.remove();panel.dataset.stage='lounge';refreshName=bar.refreshName;paint();
+  refreshName=bar.refreshName;
+  }
  }
  function profileBar(room,avatar,action,iconArt){
   if(!save.playerNumber){save.playerNumber=100000+Math.floor(Math.random()*900000);persist()}
