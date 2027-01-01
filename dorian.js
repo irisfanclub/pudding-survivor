@@ -3,9 +3,9 @@
  const pi=Math.PI,S=Math.sin,C=Math.cos,ink='#15142a';
  function preload(scene){
   for(const id of ['up','down','left','right','bat','bat-left','bat-right','bat-up'])
-   scene.load.spritesheet('dorian-'+id,'assets/dorian/'+id+'.png',{frameWidth:192,frameHeight:192});
-  scene.load.image('dorian-idle','assets/dorian-portrait.png');
-  for(const id of ['blood','iv'])scene.load.image('dorian-'+id,'assets/dorian/'+id+'.png');
+   scene.load.spritesheet('dorian-'+id,'assets__dorian__'+id+'.png',{frameWidth:192,frameHeight:192});
+  scene.load.image('dorian-idle','assets__dorian-portrait.png');
+  for(const id of ['blood','iv'])scene.load.image('dorian-'+id,'assets__dorian__'+id+'.png');
  }
  function pose(p,game,face){
   const remaining=game.batUntil-game.time;

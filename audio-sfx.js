@@ -11,10 +11,10 @@
   const buffers=new Map(),bytes=new Map(),decodes=new Map(),cueRequests={};
   // Fetch locally packaged sounds up front, decode on the first user gesture.
   if(root.document&&typeof root.fetch==='function')for(const k of SAMPLES){
-   bytes.set(k,root.fetch('assets/sfx/'+k+'.mp3?v=37').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(()=>null));
+   bytes.set(k,root.fetch('assets__sfx__'+k+'.mp3?v=37').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(()=>null));
   }
   if(root.document&&typeof root.fetch==='function'){
-   bytes.set('graveIntro',root.fetch('assets/grave-intro/intro-sfx.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+   bytes.set('graveIntro',root.fetch('assets__grave-intro__intro-sfx.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
   }
   function stopGraveIntro(){graveIntroSerial++;if(graveIntroSource){try{graveIntroSource.stop()}catch{}graveIntroSource=null}}
   function startGraveIntro(age){

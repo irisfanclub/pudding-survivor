@@ -36,7 +36,7 @@
  // Reuse the same media element through menu, battle and result. Mobile Safari
  // grants playback permission per element; creating five separate players can
  // leave the result tracks blocked after an asynchronous battle transition.
- const music='assets/bravery-heart.mp3',homeMusic='assets/maou_loop_bgm_fantasy10.mp3',bossTrack='assets/boss-bgm-v38.mp3',victoryTrack='assets/victory-bgm.mp3?v=43',defeatTrack='assets/defeat-bgm.mp3?v=43',catacombTrack='assets/battleThemeA_loop.ogg',mausoleumTrack='assets/sb_goliath_loop.ogg';
+ const music='assets__bravery-heart.mp3',homeMusic='assets__maou_loop_bgm_fantasy10.mp3',bossTrack='assets__boss-bgm-v38.mp3',victoryTrack='assets__victory-bgm.mp3?v=43',defeatTrack='assets__defeat-bgm.mp3?v=43',catacombTrack='assets__battleThemeA_loop.ogg',mausoleumTrack='assets__sb_goliath_loop.ogg';
  const player=new Audio();player.id='bgm-player';player.hidden=true;document.body?.append(player);
  let resultMusicButton=null,resultMusicStatus=null;
  function musicState({track,pending,failure,playing}){
@@ -130,7 +130,7 @@
   }
   if(dorian&&(inBook||hero==='dorian'))d.append(text('small',(inBook?t('ドリアンの魔力解放　','Dorian RAMPAGE · '):t('魔力解放　','RAMPAGE · '))+t('巨大コウモリに変身し、10秒間火力アップ。','Become a giant bat and deal more damage for 10 seconds.'),'gain'))
  }
- function icon(i){const el=text('span','','gear-art');if(i.statIcon){el.classList.add('stat-gear-art');el.style.backgroundImage='url(assets/stat-gear/'+i.id.slice(5)+'.png)'}else if(i.glyph){el.classList.add('new-gear-art','art-'+i.glyph);}else el.style.backgroundPosition=(((i.icon%5)/4)*100)+'% '+(i.icon<5?'0%':'100%');el.setAttribute('aria-hidden','true');return el}
+ function icon(i){const el=text('span','','gear-art');if(i.statIcon){el.classList.add('stat-gear-art');el.style.backgroundImage='url(assets__stat-gear__'+i.id.slice(5)+'.png)'}else if(i.glyph){el.classList.add('new-gear-art','art-'+i.glyph);}else el.style.backgroundPosition=(((i.icon%5)/4)*100)+'% '+(i.icon<5?'0%':'100%');el.setAttribute('aria-hidden','true');return el}
  function card(i,fn,selected=false){let e=btn('',fn,'paper-card gear-card category-'+i.type+(selected?' selected':''));const [plus,minus]=brief(i);e.append(icon(i),text('strong',label(i)),text('small',plus,'gain'),text('small',minus,'cost'));if(i.unique)e.classList.add('unique-gear');if(i.flavorJa)e.append(text('small',t(i.flavorJa,i.flavorEn),'gear-flavor'));if(i.unlockJa)e.append(text('small',(P.coreAvailable(save,i.id)?t('解放済み: ','Unlocked: '):t('解放条件: ','Unlock: '))+t(i.unlockJa,i.unlockEn),'gear-unlock'));e.setAttribute('aria-pressed',selected);return e}
  function iris(){const art=document.createElement('img');art.alt='Iris';art.width=256;art.height=256;art.loading='eager';art.src=IrisHomeArt;return art}
  function setLanguage(l){save.language=l;document.documentElement.lang=l;persist();localize()}
@@ -146,7 +146,7 @@
  const resultImages={};
  for(const name of ['victory','defeat','dorian-victory','dorian-defeat']){
   const img=new Image();img.className='result-art';img.width=1254;img.height=1254;img.loading='eager';img.decoding='async';
-  img.src=name.startsWith('dorian-')?'assets/dorian/'+name.slice(7)+'-v2.webp':'assets/'+name+'-v18.webp?v='+(name==='victory'?'34':'32');resultImages[name]=img;
+  img.src=name.startsWith('dorian-')?'assets__dorian__'+name.slice(7)+'-v2.webp':'assets__'+name+'-v18.webp?v='+(name==='victory'?'34':'32');resultImages[name]=img;
  }
  function warmResultImages(){for(const img of Object.values(resultImages))if(typeof img.decode==='function')img.decode().catch(()=>{})}
  warmResultImages();
@@ -159,7 +159,7 @@
  }
  // Keep the same responsive image alive across menu/result transitions.
  const homePicture=document.createElement('picture'),homePortrait=document.createElement('source'),homeArt=new Image();
- const homeLandscape='assets/home-v18.webp?v=40',homePortraitSrc='assets/home-portrait.webp?v=40',homeFallback='assets/home-forest.png?v=40';
+ const homeLandscape='assets__home-v18.webp?v=40',homePortraitSrc='assets__home-portrait.webp?v=40',homeFallback='assets__home-forest.png?v=40';
  homePortrait.media='(orientation: portrait)';homePortrait.srcset=homePortraitSrc;homeArt.className='home-artwork';homeArt.loading='eager';homeArt.decoding='sync';homeArt.fetchPriority='high';
  let homeFallbackStep=0;
  function recoverHomeArt(){
@@ -204,14 +204,14 @@
   const codeRow=text('div','','fan-code');const copy=btn(t('コピー','Copy'),async()=>{try{await navigator.clipboard.writeText('IRISFC777');copy.textContent=t('コピー済み！','Copied!');setTimeout(()=>{if(copy.isConnected)copy.textContent=t('コピー','Copy')},1400)}catch{copy.textContent=t('コピーできません','Copy failed')}},'paper-button copy-code');copy.setAttribute('aria-live','polite');codeRow.append(text('span','Creator Code: IRISFC777'),copy);support.append(codeRow,text('small',t('Hero Wars: Alliance 公式Webショップ用のコードです。このゲーム内では使用できません。','For the Hero Wars: Alliance official web shop, not for use in this game.')));
   show('Pudding Survivor',layout,support,text('small',t('v126 · 非公式ファンゲーム','v126 · Unofficial fan game'),'home-version'));body.firstElementChild.replaceChildren(text('span','Iris: ','title-iris'),text('span','Pudding Survivor','title-pudding'));panel.dataset.stage='home-v18';warmHomeArt();
  }
- const characterRoster=[{id:'iris',playable:true,art:iris,title:()=>t('アイリス','Iris'),detail:()=>t('強大な魔力を持つ魔法使い。その力の大半をプリンのために使っている。','A mage of immense power. She uses most of it for pudding.')},{id:'dorian',playable:true,art:()=>{const img=document.createElement('img');img.src='assets/dorian-portrait.png';img.alt=t('ドリアン','Dorian');img.width=256;img.height=256;return img},title:()=>t('ドリアン','Dorian'),detail:()=>t('『Vampire Survivors』と間違えて参戦したようです。','Looks like he joined the wrong game. He thought this was Vampire Survivors.')}];
+ const characterRoster=[{id:'iris',playable:true,art:iris,title:()=>t('アイリス','Iris'),detail:()=>t('強大な魔力を持つ魔法使い。その力の大半をプリンのために使っている。','A mage of immense power. She uses most of it for pudding.')},{id:'dorian',playable:true,art:()=>{const img=document.createElement('img');img.src='assets__dorian-portrait.png';img.alt=t('ドリアン','Dorian');img.width=256;img.height=256;return img},title:()=>t('ドリアン','Dorian'),detail:()=>t('『Vampire Survivors』と間違えて参戦したようです。','Looks like he joined the wrong game. He thought this was Vampire Survivors.')}];
  let selectedStage=1;
  function stageTitle(n){return t('第'+n+'ステージ','Stage '+n)}
  function chooseStage(){
   const list=text('div','','paper-grid stage-pick-grid');
   const entries=[
-   {n:1,ja:'中庭・大悪魔',en:'Courtyard · Archdemon',art:'assets/courtyard-preview.webp'},
-   {n:2,ja:'墓場 · 地下納骨堂 · 骨竜',en:'Graveyard · Catacombs · Grave Dragon',art:'assets/catacomb-approved-preview.webp'},
+   {n:1,ja:'中庭・大悪魔',en:'Courtyard · Archdemon',art:'assets__courtyard-preview.webp'},
+   {n:2,ja:'墓場 · 地下納骨堂 · 骨竜',en:'Graveyard · Catacombs · Grave Dragon',art:'assets__catacomb-approved-preview.webp'},
    {n:3,ja:'',en:'',art:null}
   ];
   for(const e of entries){
@@ -451,7 +451,7 @@
  const details=text('div','','result-details');details.append(text('p',stageTitle(stage),'stage-result-label'),stats);if(stageUnlocked)details.append(text('p',t('第2ステージ解放！','Stage 2 unlocked!'),'stage-unlock-notice'));if(stageUnlocked||ivUnlocked){
   const notice=text('div','','stage-unlock-notice dorian-unlock');
   notice.setAttribute('role','status');
-  const portrait=stageUnlocked?new Image():icon(A.catalog.equipment.get('iv'));if(stageUnlocked){portrait.src='assets/dorian-portrait.png';portrait.alt=''}
+  const portrait=stageUnlocked?new Image():icon(A.catalog.equipment.get('iv'));if(stageUnlocked){portrait.src='assets__dorian-portrait.png';portrait.alt=''}
   notice.append(portrait,text('strong',stageUnlocked?t('ドリアン参戦！「血の魔法弾」も解放！','Dorian and Blood Bolt unlocked!'):t('点滴解放！「献血にご協力ください。」','IV unlocked! Please Donate Blood.')));
   details.append(notice)
  }

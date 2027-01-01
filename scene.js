@@ -273,16 +273,16 @@ class PuddingScene extends Phaser.Scene{
  constructor(){super({key:'PuddingSurvivor'});}
  preload(){
   const cell=legacyRender?256:512;
-  this.load.spritesheet('directions',legacyRender?'assets/directions.png?v=3':'assets/directions-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
-  this.load.spritesheet('walk',legacyRender?'assets/iris-chibi.png':'assets/iris-chibi-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
-  SurvivorDorian.preload(this);this.load.image('idle','assets/iris-idle.png');
-  this.load.image('core-blade-projectile','assets/core-blade-projectile.png?v=72');
-  this.load.image('courtyard','assets/courtyard.png');
-  this.load.image('demon-front-source','assets/boss-atlas.png');
-  this.load.image('demon-side-source','assets/boss-side.png');
-  this.load.image('demon-back-source','assets/boss-back.png');
-  this.load.json('demon-rig','assets/demon-rig.json');
-  this.load.spritesheet('foes','assets/enemy-run.png',{frameWidth:256,frameHeight:256});
+  this.load.spritesheet('directions',legacyRender?'assets__directions.png?v=3':'assets__directions-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
+  this.load.spritesheet('walk',legacyRender?'assets__iris-chibi.png':'assets__iris-chibi-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
+  SurvivorDorian.preload(this);this.load.image('idle','assets__iris-idle.png');
+  this.load.image('core-blade-projectile','assets__core-blade-projectile.png?v=72');
+  this.load.image('courtyard','assets__courtyard.png');
+  this.load.image('demon-front-source','assets__boss-atlas.png');
+  this.load.image('demon-side-source','assets__boss-side.png');
+  this.load.image('demon-back-source','assets__boss-back.png');
+  this.load.json('demon-rig','assets__demon-rig.json');
+  this.load.spritesheet('foes','assets__enemy-run.png',{frameWidth:256,frameHeight:256});
   this.load.on('loaderror',()=>{this.failed=true;loading.textContent=UI.t('アイリスの画像を読み込めません。再読み込みしてください。','Could not load the Iris artwork. Reload to try again.')});
  }
  queueWeaponAssets(ids){
@@ -293,16 +293,16 @@ class PuddingScene extends Phaser.Scene{
    if(frames)this.load.spritesheet(key,path,{frameWidth:256,frameHeight:256});
    else this.load.image(key,path);
   };
-  if(ids.includes('31'))sheet('iris-punch','assets/iris-punch-v76.png');
+  if(ids.includes('31'))sheet('iris-punch','assets__iris-punch-v76.png');
   if(ids.includes('32')){
-   sheet('iris-balance','assets/iris-balance-v84.png');
-   sheet('iris-spin','assets/iris-spin-v83.png',false);
+   sheet('iris-balance','assets__iris-balance-v84.png');
+   sheet('iris-spin','assets__iris-spin-v83.png',false);
   }
   if(ids.includes('33')){
-   sheet('counter-smoke','assets/counter-smoke-v91.png');
-   sheet('iris-counter','assets/iris-counter-v89.png');
+   sheet('counter-smoke','assets__counter-smoke-v91.png');
+   sheet('iris-counter','assets__iris-counter-v89.png');
   }
-  if(ids.includes('34'))sheet('escape','assets/escape-v92.png');
+  if(ids.includes('34'))sheet('escape','assets__escape-v92.png');
   return needed
  }
  setupSpin(){
@@ -336,26 +336,26 @@ class PuddingScene extends Phaser.Scene{
   const files=[],load={};
   for(const type of ['image','spritesheet'])load[type]=(...args)=>files.push({type,args});
   if(area===1){
-   load.image('graveyard','assets/graveyard.png');
-   load.spritesheet('black-knight','assets/black-knight.png',{frameWidth:640,frameHeight:640});
+   load.image('graveyard','assets__graveyard.png');
+   load.spritesheet('black-knight','assets__black-knight.png',{frameWidth:640,frameHeight:640});
   }
   if(area<3){
    for(const key of area===1?['knight','archer']:['cart','wraith','curse'])
-    load.spritesheet('attack-'+key,'assets/attack-'+key+'.png',{frameWidth:320,frameHeight:320});
+    load.spritesheet('attack-'+key,'assets__attack-'+key+'.png',{frameWidth:320,frameHeight:320});
    for(const key of area===1?['archer']:['cart','wraith']){
     const cell=key==='cart'?320:256;
-    load.spritesheet('stage2-'+key,'assets/stage2-'+key+'.png',{frameWidth:cell,frameHeight:cell});
+    load.spritesheet('stage2-'+key,'assets__stage2-'+key+'.png',{frameWidth:cell,frameHeight:cell});
    }
   }
   if(area>1){
    const key=area===2?'catacomb':'mausoleum';
-   for(const suffix of ['approved','arena','atlas'])load.image(key+'-'+suffix,'assets/'+key+'-'+suffix+'.png');
+   for(const suffix of ['approved','arena','atlas'])load.image(key+'-'+suffix,'assets__'+key+'-'+suffix+'.png');
   }
   if(area===3){
    SurvivorGraveIntro.preload({load});
    SurvivorGraveDeath.preload({load});
-   for(const k of ['charge','fire','mid','launch','flight','dive'])load.spritesheet('dragon-'+k,'assets/dragon-battle/'+k+'.png',{frameWidth:443,frameHeight:443});
-   for(let i=0;i<3;i++)load.image('dragon-spike-'+i,'assets/dragon-battle/spike-'+i+'.png');
+   for(const k of ['charge','fire','mid','launch','flight','dive'])load.spritesheet('dragon-'+k,'assets__dragon-battle__'+k+'.png',{frameWidth:443,frameHeight:443});
+   for(let i=0;i<3;i++)load.image('dragon-spike-'+i,'assets__dragon-battle__spike-'+i+'.png');
   }
   return files
  }
