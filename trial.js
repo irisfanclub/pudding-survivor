@@ -72,6 +72,20 @@
    flavorJa:'誰か止めて。そろそろ吐きそう。',flavorEn:'Somebody stop me. I’m gonna hurl.',excludes:['11','13','17'],
    upgrade:[{ja:'威力126%',en:'126% damage'},{ja:'半径110',en:'Radius 110'},{ja:'命中間隔0.12秒',en:'0.12s hit interval'},{ja:'威力154%・半径125',en:'154% damage · radius 125'}]})
  }
+ const dorianCores=['blood','iv'];
+ const allows=(hero,id)=>hero==='dorian'?!['31','32','33','34'].includes(id):!dorianCores.includes(id);
+ for(const id of dorianCores){
+  const iv=id==='iv';
+  newIds.push(id);
+  newItems.push({id,type:'core',glyph:id,unique:iv,tags:[],modifiers:[],maxRank:5,excludes:iv?['11','13']:[],
+   nameJa:iv?'献血にご協力ください。':'血の魔法弾',nameEn:iv?'Please Donate Blood.':'Blood Bolt',
+   plusJa:iv?'最大5体から吸血':'3発で爆発・範囲威力150%',plusEn:iv?'Drain up to 5 enemies':'150% explosion on hit 3',
+   minusJa:iv?'被ダメージ＋15％':'貫通なし',minusEn:iv?'Take 15% more damage':'No piercing',
+   descriptionJa:iv?'射程200の点滴で0.3秒ごとに吸血。接続1〜5体の順に、各75・70・65・60・50％の威力。':'威力100％、射程285。同じ敵に3発命中すると半径80の爆発。直撃で撃破すると半径120、威力75％の爆発。3発目は通常の爆発のみ。爆発でも吸血。',
+   descriptionEn:iv?'IV tubes hit every 0.3s within 200. With 1–5 targets, each takes 75/70/65/60/50% damage respectively.':'100% damage, range 285. Every third hit on one enemy causes a life-stealing blast within 80. Direct kills on hit 1 or 2 cause a 75% blast within 120.',
+   flavorJa:iv?'ご安心ください。強制です。':'',flavorEn:iv?'Relax. It’s mandatory.':'',
+   upgrade:[12,24,36,48].map(n=>({ja:'基礎威力 ＋'+n+'%',en:'Base damage +'+n+'%'}))})
+ }
  items.push(...newItems);categories[0].ids.push(...newIds);ids.push(...newIds);
  const extraRanks={
  '01':[['弾数9 → 11','9 → 11 bolts'],['弾数11 → 13','11 → 13 bolts']],
@@ -133,7 +147,7 @@
  function compile(ids,levels){const c={...A.compile(ids.filter(id=>!['24','30','11','17',...newIds].includes(id)&&A.catalog.equipment.has(id)))};const lv=id=>(levels[id]||1)-1;
  if(ids.includes('01')){c.count=5+2*lv('01');c.spread=9;c.direct=.85;c.interval/=1.15}
  if(ids.includes('02')){c.direct=1.5;c.pierce=Math.max(3,2+2*lv('02'));c.falloff=lv('02')>=2?.92:.90;c.count=1+lv('02');c.spread=12}
- if(ids.includes('03')){c.direct=1.05;c.chain=Math.max(3,2+2*lv('03'));c.falloff=lv('03')>=2?.92:.85;c.count=1+lv('03');c.spread=12}
+ if(ids.includes('03')){c.stormRing=true;c.direct=1.05;c.chain=Math.max(3,2+2*lv('03'));c.falloff=lv('03')>=2?.92:.85;c.count=1+lv('03');c.spread=12}
  if(ids.includes('04')){c.direct=1.15;c.interval=c.interval/1.4*1.3;c.blast=1.05*(1+.12*lv('04'));c.blastRadius=.36;if(lv('04')>=1)c.blastRadius*=1.25;if(lv('04')>=2)c.secondaryBlast=true;if(lv('04')>=3)c.blastRadius=.36*(lv('04')===3?1.4:1.55)}
  if(ids.includes('11')){c.split=true;c.splitCount=2+lv('11');c.splitFactor=.45;c.splitRange=.75}
  if(ids.includes('13')){c.interval=c.interval/1.12*1.06;c.echoEvery=lv('13')>=1?2:3;c.echoFactor=[.55,.55,.8,.9,1][lv('13')];c.echoCount=ids.includes('01')?3:2}
@@ -153,12 +167,15 @@
  if(newIds.includes('33')&&ids.includes('33')){
   const n=lv('33');Object.assign(c,{weapon:'counter',direct:[5,6,7,8,10][n],counterRadius:180+20*n})
  }
+ for(const id of dorianCores)if(ids.includes(id)){
+  c.weapon=id;c.direct=id==='iv'?.5:1;c.directMul*=1+.12*lv(id)
+ }
  return c}
  // Stage 1 has dense waves; Stage 2 starts a new run with fewer kills per area.
  function experienceNeed(stage,level){return stage===2?10+3*(level-1):25+10*(level-1)}
  class TrialProgression extends P.AlphaProgression{
  constructor(random,unlocked=ids,stage=1){super(random,unlocked);this.stage=stage;const Build=(typeof module!=='undefined'?require('./build'):root.SurvivorBuild).Build;this.catalog=catalog;this.build=new Build(catalog);this.gearRanks={};this.need=experienceNeed(this.stage,1);this.rerolls=0;}
- setEquipment(list,battle){if(!valid(list)||list.some(id=>!this.unlocked.includes(id))||!this.build.setEquipment(list))return false;for(const id of list)this.gearRanks[id] ||=1;if(battle){const ratio=battle.hp/battle.maxHp;battle.maxHp=Math.round(100*this.factor('maxHp'));battle.hp=Math.min(battle.maxHp,Math.max(battle.hp>0?1:0,Math.round(ratio*battle.maxHp)))}this.history.push(list.map(id=>id+' Lv'+this.gearRanks[id]));return true}
+ setEquipment(list,battle){if(!valid(list)||list.some(id=>!allows(this.hero,id)||!this.unlocked.includes(id))||!this.build.setEquipment(list))return false;for(const id of list)this.gearRanks[id] ||=1;if(battle){const ratio=battle.hp/battle.maxHp;battle.maxHp=Math.round(100*this.factor('maxHp'));battle.hp=Math.min(battle.maxHp,Math.max(battle.hp>0?1:0,Math.round(ratio*battle.maxHp)))}this.history.push(list.map(id=>id+' Lv'+this.gearRanks[id]));return true}
  // Accumulate only the bonus in twentieths of one XP, across pickups and areas.
  magnetRemainder=0;
  gain(n,hp,maxHp){
@@ -167,7 +184,13 @@
   this.magnetRemainder=units%20;
   return super.gain(n+Math.floor(units/20),hp,maxHp)
  }
- factor(id){let n=super.factor(id);if(id==='speed'&&this.gearRanks?.['34'])n*=1.3;if(id==='damage'&&this.gearRanks?.friends)n*=.85;if(id==='speed'&&this.gearRanks['24'])n*=1+.15+.10*(this.gearRanks['24']-1);for(const gear of this.build.selected){const item=catalog.equipment.get(gear);if(item?.stat===id)n*=1+item.amount*(this.gearRanks[gear]||1)}return n}
+ factor(id){let n=super.factor(id);
+ if(this.hero==='dorian'){
+  if(id==='maxHp')n*=1.2;
+  if(id==='damage')n*=.9;
+  if(id==='range'&&!this.gearRanks.blood&&!this.gearRanks.iv)n*=.9;
+ }
+ if(id==='speed'&&this.gearRanks?.['34'])n*=1.3;if(id==='damage'&&this.gearRanks?.friends)n*=.85;if(id==='speed'&&this.gearRanks['24'])n*=1+.15+.10*(this.gearRanks['24']-1);for(const gear of this.build.selected){const item=catalog.equipment.get(gear);if(item?.stat===id)n*=1+item.amount*(this.gearRanks[gear]||1)}return n}
  fill(){const active=[...this.build.selected],eq=catalog.equipment;let pool=active.map(id=>eq.get(id)).filter(i=>!this.disabledIds?.has(i.id)&&this.gearRanks[i.id]<(i.maxRank||5)).map(i=>({...i,gearId:i.id,nextRank:this.gearRanks[i.id]+1,replacements:[null]}));this.choices=[];for(let k=0;k<3&&pool.length;k++)this.choices.push(pool.splice(Math.floor(this.random()*pool.length),1)[0]);return !!this.choices.length}
  offer(){if(this.choices.length||this.xp<this.need)return false;if(!this.fill()){this.xp=0;this.need=Number.MAX_SAFE_INTEGER;return false}this.xp-=this.need;this.level++;this.need=experienceNeed(this.stage,this.level);return true}
  choose(id,battle){const option=this.choices.find(i=>i.id===id);if(!option||!this.build.selected.has(id)||this.gearRanks[id]>=(catalog.equipment.get(id).maxRank||5))return false;const active=[...this.build.selected],old=battle?.maxHp;this.gearRanks[id]++;if(battle){const next=Math.round(100*this.factor('maxHp'));if(next!==old){battle.maxHp=next;battle.hp=Math.min(next,Math.max(battle.hp>0?1:0,Math.round(battle.hp*next/old)))}}this.history.push(active.map(id=>id+' Lv'+this.gearRanks[id]));this.choices=[];this.offer();return true}
@@ -201,5 +224,5 @@
   return {done:true,count,xp:a.xp,total:a.count}
  }
  }
- const api={catalog,categories,ids,newIds,names,ranks,valid,compile,TrialGame,TrialProgression,phases,completeLoadout,experienceNeed};if(typeof module!=='undefined')module.exports=api;else root.SurvivorTrial=api;
+ const api={allows,catalog,categories,ids,newIds,names,ranks,valid,compile,TrialGame,TrialProgression,phases,completeLoadout,experienceNeed};if(typeof module!=='undefined')module.exports=api;else root.SurvivorTrial=api;
 })(globalThis);

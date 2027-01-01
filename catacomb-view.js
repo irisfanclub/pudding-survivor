@@ -154,6 +154,6 @@
   scene.cameras.main.setBounds(r.x-190,r.y-190,r.w+380,r.h+380);
   return layers;
  }
- const api={land,connections,walkable,elevation,draw};
+ const api={land,connections,posts,walkable,elevation,draw};
  if(typeof module!=='undefined')module.exports=api;else root.SurvivorCatacombView=api;
 })(globalThis);

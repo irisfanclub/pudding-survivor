@@ -23,12 +23,51 @@
  // Navigation fields are shared by enemies with the same clearance.
  // Rebuild from the player's nearest legal point only when needed.
  const STEP=18;
+ const graphs=new WeakMap();
+ async function prepareNav(area,props,budget=7){
+  let cache=graphs.get(props);
+  if(!cache){cache=new Map();graphs.set(props,cache)}
+  let last=performance.now();
+  for(const r of new Set(Object.keys(HP[area]).map(k=>D[k].radius))){
+   const key=area+':'+r;
+   if(cache.has(key))continue;
+   const nav=new Nav(area,props,r,true);
+   for(const step of nav.build()){
+    if(performance.now()-last>=budget){
+     await new Promise(resolve=>setTimeout(resolve,0));last=performance.now()
+    }
+   }
+   cache.set(key,{nodes:nav.nodes,edges:nav.edges})
+  }
+ }
  class Nav{
-  constructor(area,props,r){
+  constructor(area,props,r,defer=false){
    this.area=area;this.props=props;this.r=r;this.block=(x,y)=>!safe(area,x,y,props,r);
    this.w=area===2?Math.ceil(1672/STEP):Math.ceil(2400/STEP);this.h=area===2?Math.ceil(941/STEP):Math.ceil(2000/STEP);
-   this.nodes=Array.from({length:this.w*this.h},(_,i)=>{const x=(i%this.w+.5)*STEP,y=(Math.floor(i/this.w)+.5)*STEP;const p=area===2?GA.world(x,y):{x,y};return this.block(p.x,p.y)?null:p});
-   this.edges=this.nodes.map((p,i)=>{if(!p)return [];const a=[];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=i%this.w+dx,y=Math.floor(i/this.w)+dy;if(x<0||x>=this.w||y<0||y>=this.h)continue;const j=y*this.w+x,q=this.nodes[j];if(q&&lineSafe(this.block,p,q))a.push(j)}return a});
+   // Path fields belong to each combat. Only the immutable graph is shared.
+   const graph=graphs.get(props)?.get(area+':'+r);
+   if(graph){this.nodes=graph.nodes;this.edges=graph.edges;return}
+   this.nodes=[];this.edges=[];
+   if(!defer)for(const step of this.build()){}
+  }
+  *build(){
+   for(let i=0;i<this.w*this.h;i++){
+    const x=(i%this.w+.5)*STEP,y=(Math.floor(i/this.w)+.5)*STEP;
+    const p=this.area===2?GA.world(x,y):{x,y};
+    this.nodes.push(this.block(p.x,p.y)?null:p);
+    if(i%128===127)yield;
+   }
+   for(let i=0;i<this.nodes.length;i++){
+    const p=this.nodes[i],a=[];this.edges.push(a);
+    if(!p)continue;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+     const x=i%this.w+dx,y=Math.floor(i/this.w)+dy;
+     if(x<0||x>=this.w||y<0||y>=this.h)continue;
+     const j=y*this.w+x,q=this.nodes[j];
+     if(q&&lineSafe(this.block,p,q))a.push(j)
+    }
+    if(i%32===31)yield;
+   }
   }
   nearest(p){const t=this.area===2?GA.pixel(p.x,p.y):p,ix=Math.floor(t.x/STEP),iy=Math.floor(t.y/STEP);let best=-1,s=Infinity;
    for(let r=0;r<=8;r++){for(let y=Math.max(0,iy-r);y<=Math.min(this.h-1,iy+r);y++)for(let x=Math.max(0,ix-r);x<=Math.min(this.w-1,ix+r);x++){const j=y*this.w+x,q=this.nodes[j];if(q&&dist(p,q)<s){best=j;s=dist(p,q)}}if(best>=0&&r>=2)break}return best
@@ -140,5 +179,5 @@
    return b.enemies.map(e=>({enemy:e,distance:dist(e,g),visible:v.visible?v.visible(e.x,e.y):true}))
   }
  }
- const api={Combat,D,HP,CAPS,Nav,safe,lineSafe};if(typeof module!=='undefined')module.exports=api;else root.SurvivorGraveyardCombat=api;
+ const api={prepareNav,Combat,D,HP,CAPS,Nav,safe,lineSafe};if(typeof module!=='undefined')module.exports=api;else root.SurvivorGraveyardCombat=api;
 })(globalThis);

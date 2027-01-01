@@ -47,8 +47,8 @@
    const u=h?p.x:p.y,v=h?p.y:p.x;
    return u>=from-42&&u<=to+42&&v>=lo-36&&v<=hi+36
   });
-  if(!lane)return move((a,b)=>blocked(2,a,b),ox,oy,x,y);
-  const {horizontal:h,lo,hi,from,to}=lane;
+  // Use the map axes on land too: the world axes run diagonally through walls.
+  const {horizontal:h,lo,hi,from,to}=lane||{horizontal:true};
   const point=(u,v)=>h?{x:u,y:v}:{x:v,y:u};
   const free=(u,v)=>C.walkable(point(u,v));
   let u=h?p.x:p.y,v=h?p.y:p.x;
@@ -61,17 +61,30 @@
    const offset=v<lo?lo-v:v>hi?hi-v:0;
    // Soft funnel: catch near misses, never pull a player travelling along
    // the bank or deliberately turning away. Keep the world speed unchanged.
-   if(gap>=0&&gap<32&&offset&&Math.abs(offset)<=16+gap*.25&&
+   if(lane&&gap>=0&&gap<32&&offset&&Math.abs(offset)<=16+gap*.25&&
       Math.abs(du)>1e-8&&Math.sign(offset)*dv>=-.08*Math.abs(du)){
     const inward=Math.min(.85, (Math.abs(offset)+.5)/Math.max(gap,1));
     b=Math.sign(offset)*Math.max(Math.sign(offset)*dv,inward*Math.abs(du));
     const k=speed/norm(a,b);a*=k;b*=k;
    }
    if(free(u+a,v+b)){u+=a;v+=b;continue}
-   // Resolve along the deck first. If the bank blocks forward travel,
-   // slide across the landing until the opening is reached.
+   // Follow the tangent of a round post, including a direct hit on its nose.
+   // Measure speed before projection so diagonal input never gives a boost.
+   const next=point(u+a,v+b);
+   const post=C.posts.find(([x,y,r])=>Math.hypot(next.x-x,next.y-y)<r);
+   if(post){
+    const [cx,cy]=post,nu=u-(h?cx:cy),nv=v-(h?cy:cx);
+    const cross=nu*b-nv*a,side=Math.abs(cross)<1e-8?1:Math.sign(cross);
+    const k=side*speed/norm(-nv,nu);
+    if(free(u-nv*k,v+nu*k)){u-=nv*k;v+=nu*k;continue}
+   }
+   // Slide at joystick speed along the unobstructed edge. Ignore roundoff
+   // when input points exactly into a wall; never invent sideways input.
+   const alongU=Math.sign(a)*speed/norm(1,0),alongV=Math.sign(b)*speed/norm(0,1);
+   if(Math.abs(a)>1e-8&&free(u+alongU,v)){u+=alongU;continue}
+   if(Math.abs(b)>1e-8&&free(u,v+alongV)){v+=alongV;continue}
    if(free(u+a,v))u+=a;
-   if(free(u,v+b))v+=b;
+   else if(free(u,v+b))v+=b;
   }
   const out=point(u,v),result=world(out.x,out.y);
   return blocked(2,result.x,result.y)?{x:ox,y:oy}:result

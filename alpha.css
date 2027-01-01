@@ -29,7 +29,9 @@
 .paper-card strong,.ability-text strong{font-size:18px;font-weight:950}
 .paper-grid,#choices{gap:14px}
 .paper-card .gain,.ability-text .gain{color:#006358;font-weight:850;font-size:16px}
-.paper-card .cost,.ability-text .cost{color:#a12748;font-size:14px;font-weight:750}
+.paper-card .cost,.ability-text .cost,.gear-detail .cost,#alpha-menu[data-stage="debug"] .cost{color:#b31525;font-size:14px;font-weight:850;line-height:1.4}
+.gear-detail .cost{border-inline-start:3px solid currentColor;padding-inline-start:8px}
+.gear-detail .gear-note{color:#583d69;font-weight:700}
 #upgradelevel,.upgrade-panel p,.rank,.ability-text small{color:#502967}
 .upgrade-card:hover,.upgrade-card:focus-visible,.paper-button:hover,.paper-card:not(:disabled):hover{background:#ffec98;border-color:var(--ink);outline:2px solid #fd6283}
 #brand,.score,#reset,#hint{background:#332040;color:white;border:3px solid #1d1129;border-radius:14px 6px 18px 8px;box-shadow:2px 3px #20102a}
@@ -84,7 +86,7 @@
 .roster-card small{font-size:13px;font-weight:800;color:#65435e}
 .roster-card.unavailable{background:#e4dbef;box-shadow:3px 4px var(--ink),inset 0 0 0 3px #c9b5e4}
 .unavailable .roster-art{background:radial-gradient(#8b78a1 1px,transparent 1.6px) 0 0/11px 11px,repeating-conic-gradient(#bca7dc 0 15deg,#d4c5e6 15deg 30deg)}
-.unavailable .roster-art img{height:87%;filter:brightness(0) drop-shadow(3px 3px 0 #967eac)}
+.unavailable .roster-art img{height:94%;filter:drop-shadow(3px 3px 0 #967eac)}
 .roster-lock{position:absolute;top:18px;right:18px;width:26px;height:24px;background:#ffd968;border:3px solid var(--ink);border-radius:6px;box-shadow:2px 2px var(--ink);z-index:1}
 .roster-lock:before{content:'';position:absolute;left:4px;top:-12px;width:10px;height:12px;border:3px solid var(--ink);border-bottom:0;border-radius:8px 8px 0 0}
 .roster-lock:after{content:'';position:absolute;background:var(--ink);width:4px;height:8px;left:8px;top:5px;border-radius:2px}
@@ -149,8 +151,11 @@
 
  /* v19: compact boss meter and one-time ultimate prompt. */
  #ultimate-guide:not([hidden]){position:fixed;inset:0;background:#21152e88;z-index:7;touch-action:none}
- #ultimate.ultimate-ready{background:#ffdc58;outline:2px solid #fff1a7;box-shadow:4px 5px #322039,0 0 20px #ffd65d;animation:ultimate-pulse 1s ease-in-out infinite}
- @keyframes ultimate-pulse{50%{box-shadow:4px 5px #322039,0 0 28px 6px #ffcc48;transform:rotate(-2deg) scale(1.05)}}
+ #ultimate.ultimate-ready{background:#ffdc58;outline:2px solid #fff1a7;box-shadow:4px 5px #322039,0 0 20px #ffd65d;animation:ultimate-pulse .82s ease-in-out infinite}
+ @keyframes ultimate-pulse{
+  0%,100%{background-color:#ffbf32;outline:2px solid #ffc44c;box-shadow:4px 5px #322039,0 0 6px #ffaf16}
+  45%,55%{background-color:#fffde4;outline:5px solid #fff;box-shadow:4px 5px #322039,0 0 22px 8px #ffbd28}
+ }
  @keyframes ultimate-glow{50%{box-shadow:4px 5px #322039,0 0 32px 8px #ffcc48;transform:translate(-50%,-50%) scale(1.04)}}
  #boss-hud{top:10px;width:min(230px,40vw);padding:4px 8px;font-size:12px;border-width:2px;box-shadow:2px 2px #42233d}
  #boss-hud>div{height:8px;margin-top:2px}
@@ -324,6 +329,14 @@ body.stage-warping :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stic
 #alpha-menu[data-stage="defeat-v18"] .result-illustration{background:#392c43}
 #alpha-menu[data-stage="victory-v18"] .result-illustration{background:#c29c63}
 /* Dedicated test mode only; no changes to normal home or combat interface. */
+#alpha-menu[data-stage="debug"]{background:#30223d}
+#alpha-menu[data-stage="debug"] #alpha-content{width:min(100%,620px);max-height:calc(100dvh - 32px)}
+#alpha-menu[data-stage="debug"] h1{transform:none;font-size:32px}
+.debug-settings,.debug-starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.debug-settings label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:800;min-width:0}
+.debug-settings select{width:100%;min-width:0;background:#fff4da;color:#34283b;border:2px solid #58344a;border-radius:8px;padding:9px 6px;font:inherit}
+.debug-starts .paper-button{font-size:14px;min-width:0;white-space:normal}
+.debug-starts .paper-button:disabled{opacity:.5}
 
 /* RAMPAGE — a short, non-interactive overlay using the dedicated transparent Iris portrait. */
 #rampage-cutin[hidden]{display:none}
@@ -341,6 +354,7 @@ body.stage-warping :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stic
 @keyframes rampage-speed{from{transform:translateX(9%) skewY(-6deg)}to{transform:translateX(-9%) skewY(-6deg)}}
 @keyframes rampage-face{0%{transform:translateX(-40%)}18%,80%{transform:translateX(0)}100%{transform:translateX(15%)}}
 @keyframes rampage-title{0%{opacity:0;transform:translate(24%,-50%) skewX(-12deg) scale(1.18)}20%,80%{opacity:1;transform:translate(0,-50%) skewX(-12deg) scale(1)}100%{opacity:0;transform:translate(-20%,-50%) skewX(-12deg)}}
+.debug-languages{display:flex;gap:8px;justify-content:center}.debug-languages button{flex:1}.debug-languages [aria-pressed="true"]{outline:3px solid #c94552}.rampage-preview{background:#a4132b!important;color:#fff!important;font-weight:950}
 @media(prefers-reduced-motion:reduce){#rampage-cutin.active :is(.rampage-band,.rampage-lines,.rampage-face,.rampage-title){animation:none}}
 
 @media(orientation:portrait){.rampage-face img{height:128%;top:-22%}}
@@ -427,6 +441,7 @@ body.grave-death :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stick,
 
 .gear-art.art-friends{background-image:url('assets__friends-v85.png');border:2px solid #ffcf36;box-shadow:0 0 9px #f2b92b}#alpha-menu .art-friends{display:block;margin:auto;width:54px;height:54px}
 
+.gear-art.new-gear-art.art-iv,
 .gear-art.new-gear-art.art-counter{
  position:relative;border:2px solid #ffcf36;border-radius:17%;
  background:repeating-conic-gradient(from 5deg,#fff4ac 0deg 12deg,#ffcc32 12deg 24deg);
@@ -494,10 +509,29 @@ body:has(#skip-lesson:not([hidden])) #reset{visibility:hidden}
 #ultimate-guide>div{right:5vw;bottom:calc(100% - var(--uy,70vh) + 86px);font-size:clamp(15px,3vw,20px)}
 #ultimate-guide small{display:block;color:#ffe084;margin-top:4px}
 #ultimate-guide i{position:fixed;left:var(--ux);top:var(--uy);transform:translate(-50%,-110%);font:1000 67px/1 system-ui;color:#ffde39;text-shadow:0 0 14px #ff941a;animation:lesson-bounce .6s ease-in-out infinite alternate}
-#ultimate.ultimate-teach{z-index:11;animation:none;box-shadow:0 0 0 4px #fff29c,0 0 35px 10px #ffaf16}
+#ultimate.ultimate-teach{z-index:11;box-shadow:0 0 0 4px #fff29c,0 0 35px 10px #ffaf16}
 @keyframes lesson-bounce{to{transform:translate(-50%,-129%)}}
 @media(pointer:coarse){#ultimate-guide small{display:none}}
 @media(max-height:500px){#lesson-note{top:5px;width:42vw;font-size:13px;padding:6px}#ultimate-guide>div{font-size:14px;padding:7px}}
 @media(prefers-reduced-motion:reduce){#ultimate-guide i{animation:none}}
 
 body:has(>.save-alert) #alpha-menu{bottom:calc(86px + env(safe-area-inset-bottom))}
+.gear-art.art-blood{background-image:url('assets__dorian__blood.png')}
+.gear-art.art-iv::before{content:'';position:absolute;inset:8%;background:url('assets__dorian__iv.png') center / contain no-repeat}
+.dorian-run #brand:before{background-image:url('assets__dorian-portrait.png')}
+.dorian-run #ultimate{padding-left:42px}
+.dorian-run #ultimate:after{content:'';position:absolute;top:3px;bottom:13px;left:3px;width:38px;background:center/contain no-repeat url('assets__dorian__ult.png')}
+.roster-card.available .roster-art{grid-template-rows:minmax(0,1fr)}
+.roster-card.available .roster-art img{min-height:0}
+.roster-card.available small{overflow-wrap:anywhere;line-height:1.35}
+.dorian-info,.drain-progress{display:grid;gap:5px;width:100%;text-align:left;font-weight:800;line-height:1.4}
+.dorian-info{background:#fff2d9;color:#3c233e;border-radius:9px;padding:8px}
+.roster-card .dorian-info small{color:#44233e}
+.drain-progress{padding:7px 9px;background:#f7e4ed;color:#52203b;border-radius:8px}
+.drain-progress progress{width:100%;min-width:0;height:10px;accent-color:#b52449}
+.dorian-unlock{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(115deg,#ffdf88,#fff7d1);color:#542137}
+.dorian-unlock .art-iv,.dorian-unlock img{width:54px;height:54px;object-fit:contain}
+@media(prefers-reduced-motion:no-preference){
+ .dorian-unlock{animation:dorian-reveal .45s ease-out both}
+ @keyframes dorian-reveal{from{transform:scale(.9);opacity:0}70%{transform:scale(1.03)}to{transform:scale(1);opacity:1}}
+}

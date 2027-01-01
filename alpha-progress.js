@@ -4,6 +4,16 @@
  const Base=typeof module!=='undefined'?require('./progression').Progression:Progression;
  const BaseGame=typeof module!=='undefined'?require('./game').Game:Game;
  const saveKey='pudding-survivor-alpha-v1';
+ const drainTarget=5000;
+ function dorianAvailable(s){return s.stage1Cleared===true}
+ function recordDrain(s,g,mode){
+  if(mode!=='normal'||g.progress.hero!=='dorian'||!dorianAvailable(s))return false;
+  const before=s.dorianDrain||0;
+  // Only consume the actual healing once, including fractional HP.
+  const amount=g.dorianDrain||0;g.dorianDrain=0;
+  s.dorianDrain=Math.min(drainTarget,Math.round((before+amount)*1000)/1000);
+  return before<drainTarget&&s.dorianDrain===drainTarget
+ }
  const dropIds=['32','friends','33','34'],gated=['05','06','31',...dropIds];
  function drawUnique(s,e,mode,random=Math.random){
   if(mode!=='normal')return null;
@@ -19,9 +29,9 @@
   // Early v1 saves predate stage progress and weapon unlocks.
   if(s?.version===1)s={stage1Cleared:false,coreUnlocks:[],...s};
   const list=(key,ok)=>Array.isArray(s[key])&&s[key].length<=128&&s[key].every(id=>typeof id==='string'&&ok(id));
-  const gear=id=>A.catalog.equipment.has(id)||id==='stat-move';
+  const gear=id=>id==='blood'||id==='iv'||A.catalog.equipment.has(id)||id==='stat-move';
   if(!s||s.version!==1||!Number.isSafeInteger(s.runs)||s.runs<0||
-    typeof s.stage1Cleared!=='boolean'||![null,'ja','en'].includes(s.language)||
+    typeof s.stage1Cleared!=='boolean'||('dorianDrain'in s&&(!Number.isFinite(s.dorianDrain)||s.dorianDrain<0||s.dorianDrain>drainTarget))||![null,'ja','en'].includes(s.language)||
     ![s.bgm,s.sfx].every(n=>Number.isFinite(n)&&n>=0&&n<=1)||
     !list('unlocked',gear)||!list('coreUnlocks',id=>gated.includes(id))||
     !list('discovered',id=>gear(id)||gated.includes(id)||/^stat-(power|rate|range|hp|armor|regen|pickup)$/.test(id))||
@@ -35,6 +45,7 @@
   const next=validate(incoming);
   for(const k of ['unlocked','coreUnlocks','discovered'])next[k]=[...new Set([...current[k],...next[k]])];
   next.stage1Cleared ||= current.stage1Cleared;
+  next.dorianDrain=Math.max(current.dorianDrain||0,next.dorianDrain);
   next.ultimateTutorialDone=!!(current.ultimateTutorialDone||next.ultimateTutorialDone);
   if(current.trainingOffered)next.trainingOffered=true;
   next.guideMask|=current.guideMask;
@@ -68,13 +79,16 @@
   if(f?.game!=='Pudding Survivor'||f.format!==1||typeof f.checksum!=='string'||await digest(f.data)!==f.checksum)throw Error('Invalid backup');
   return validate(f.data)
  }
- function fresh(){return {version:1,guideMask:0,unlocked:[...A.initial],discovered:[],runs:0,stage1Cleared:false,coreUnlocks:[],language:null,bgm:.6,sfx:.6}}
+ function fresh(){return {version:1,guideMask:0,unlocked:[...A.initial],discovered:[],runs:0,dorianDrain:0,stage1Cleared:false,coreUnlocks:[],language:null,bgm:.6,sfx:.6}}
  const migrateGearId=id=>id==='stat-move'?'24':id;
- function load(raw){try{const s=JSON.parse(raw);if(s?.version!==1)return fresh();return {...fresh(),...s,unlocked:[...new Set([...A.initial,...(Array.isArray(s.unlocked)?s.unlocked:[]).map(migrateGearId)].filter(id=>A.catalog.equipment.has(id)))],discovered:[...new Set((Array.isArray(s.discovered)?s.discovered:[]).map(migrateGearId).filter(id=>A.catalog.equipment.has(id)||gated.includes(id)||/^stat-(power|rate|range|hp|armor|regen|pickup)$/.test(id)))],coreUnlocks:[...new Set([...(Array.isArray(s.coreUnlocks)?s.coreUnlocks:[]),...(s.stage1Cleared===true?['06']:[])].filter(id=>gated.includes(id)))],runs:Number.isSafeInteger(s.runs)&&s.runs>=0?s.runs:0,stage1Cleared:s.stage1Cleared===true,language:['ja','en'].includes(s.language)?s.language:null,bgm:typeof s.bgm==='number'?Math.max(0,Math.min(1,s.bgm)):.6,sfx:typeof s.sfx==='number'?Math.max(0,Math.min(1,s.sfx)):.6}}catch{return fresh()}}
+ function load(raw){try{const s=JSON.parse(raw);if(s?.version!==1)return fresh();return {...fresh(),...s,dorianDrain:Number.isFinite(s.dorianDrain)?Math.min(drainTarget,Math.max(0,s.dorianDrain)):0,unlocked:[...new Set([...A.initial,...(Array.isArray(s.unlocked)?s.unlocked:[]).map(migrateGearId)].filter(id=>A.catalog.equipment.has(id)))],discovered:[...new Set((Array.isArray(s.discovered)?s.discovered:[]).map(migrateGearId).filter(id=>id==="blood"||id==="iv"||A.catalog.equipment.has(id)||gated.includes(id)||/^stat-(power|rate|range|hp|armor|regen|pickup)$/.test(id)))],coreUnlocks:[...new Set([...(Array.isArray(s.coreUnlocks)?s.coreUnlocks:[]),...(s.stage1Cleared===true?['06']:[])].filter(id=>gated.includes(id)))],runs:Number.isSafeInteger(s.runs)&&s.runs>=0?s.runs:0,stage1Cleared:s.stage1Cleared===true,language:['ja','en'].includes(s.language)?s.language:null,bgm:typeof s.bgm==='number'?Math.max(0,Math.min(1,s.bgm)):.6,sfx:typeof s.sfx==='number'?Math.max(0,Math.min(1,s.sfx)):.6}}catch{return fresh()}}
  function stageAvailable(save,stage){return stage===1||stage===2&&save.stage1Cleared===true}
  function recordStageClear(save,{stage,clear,mode}){if(mode!=='normal'||stage!==1||clear!==true||save.stage1Cleared)return false;save.stage1Cleared=true;return true}
  function recordCoreUnlocks(save,{stage,clear,mode,kills,dragonDefeated}){if(mode!=='normal')return [];const unlocked=[];save.coreUnlocks??=[];for(const [id,ok] of [['06',stage===1&&clear===true],['05',kills>=1000],['31',stage===2&&clear===true&&dragonDefeated===true]])if(ok&&!save.coreUnlocks.includes(id)){save.coreUnlocks.push(id);unlocked.push(id)}return unlocked}
- function coreAvailable(save,id){return !gated.includes(id)||save.coreUnlocks?.includes(id)||id==='06'&&save.stage1Cleared===true}
+ function coreAvailable(save,id){
+  if(id==='blood')return dorianAvailable(save);
+  if(id==='iv')return dorianAvailable(save)&&save.dorianDrain>=drainTarget;
+  return !gated.includes(id)||save.coreUnlocks?.includes(id)||id==='06'&&save.stage1Cleared===true}
  function finish(save,result){if(result.mode==='test')return [];if(result.seconds>=90||result.clear)save.runs++;const unlocked=[];for(const g of A.groups)if(save.runs>=g.runs||g.seconds&&result.seconds>=g.seconds||g.boss&&result.boss){for(const id of g.ids)if(!save.unlocked.includes(id)){save.unlocked.push(id);unlocked.push(id)}}return unlocked}
  class AlphaProgression extends Base{
   constructor(random,unlocked){super(random,A.catalog);this.unlocked=unlocked;this.rerolls=1;this.history=[];this.fraction=0;this.equipType=null}
@@ -104,5 +118,5 @@
   reset(){super.reset();if(this.unlocked)this.progress=new AlphaProgression(this.random,this.unlocked)}
   collectRemote(p){const i=this.puddings.indexOf(p);if(i<0)return false;this.puddings.splice(i,1);this.score++;this.effects.push({x:p.x,y:p.y,t:0});if(!p.drop)this.spawn();return true}
  }
- const api={AlphaProgression,AlphaGame,fresh,load,finish,stageAvailable,recordStageClear,recordCoreUnlocks,coreAvailable,saveKey,dropIds,drawUnique,validate,store,merge,backup,restore};if(typeof module!=='undefined')module.exports=api;else root.SurvivorAlphaProgress=api;
+ const api={drainTarget,recordDrain,dorianAvailable,AlphaProgression,AlphaGame,fresh,load,finish,stageAvailable,recordStageClear,recordCoreUnlocks,coreAvailable,saveKey,dropIds,drawUnique,validate,store,merge,backup,restore};if(typeof module!=='undefined')module.exports=api;else root.SurvivorAlphaProgress=api;
 })(globalThis);

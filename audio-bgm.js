@@ -2,14 +2,14 @@
 (function(root){
  // Keep a single, gesture-authorized media element for every screen and run.
  function create(player,{volume=1,notify=()=>{},fallback=()=>null,isHidden=()=>false}={}){
-  let requested=null,track=null,epoch=0,pending=null,timer=null,failures=0,failure='',hidden=false,level=1,needsLoad=false;
+  let requested=null,track=null,epoch=0,pending=null,timer=null,failures=0,failure='',hidden=false,level=1,needsLoad=false,prepared=null;
   const clear=()=>{if(timer!==null)clearTimeout(timer);timer=null};
   const visible=()=>!hidden&&!isHidden();
   const allowed=()=>!!track&&level>0&&visible();
-  const invalidate=()=>{epoch++;clearTimeout(watch);pending=null;clear()};
+  const invalidate=()=>{epoch++;clearTimeout(watch);watch=null;pending=null;clear()};
   const state=()=>({track,requested,pending:!!pending,failure,playing:!!track&&!player.paused&&!player.error&&player.readyState>=2&&!player.seeking});
   const changed=()=>notify(state());
-  const later=(fn,ms)=>{clear();const id=epoch;timer=setTimeout(()=>{timer=null;if(id===epoch)fn()},ms)};
+  const later=(fn,ms)=>{clear();const id=epoch;timer=setTimeout(()=>{timer=null;if(id===epoch)fn()},ms);timer?.unref?.()};
   // Some mobile players remain "playing" with a frozen media clock.
   let watch=null;
   function monitor(){
@@ -18,44 +18,76 @@
    const id=epoch,pos=player.currentTime;
    watch=setTimeout(()=>{
     if(id!==epoch||!allowed()||failure||pending)return;
-    if(player.paused){resume();return}
+    if(player.paused||player.ended){clear();resume();return}
     if(player.currentTime===pos){failed('PlaybackTimeout');return}
     failures=0;monitor();
-   },8000);
+   },3000);
    watch?.unref?.();
   }
-  function stop(){invalidate();player.pause();}
-  function load(){
-   invalidate();player.pause();player.src=track;player.loop=true;player.preload='auto';needsLoad=false;
+  let stopping=false;
+  function stop(){
+   invalidate();stopping=true;
+   try{player.pause()}finally{stopping=false}
+  }
+  function load(source=track){
+   stop();player.src=source;player.loop=true;player.preload='auto';needsLoad=false;
    // Explicitly reset MediaError and any outstanding play promise, even for the same URL.
    player.load();
   }
   function failed(name){
-   invalidate();failure=name;needsLoad=name!=='NotAllowedError';player.pause();changed();
+   invalidate();failure=name;needsLoad=name!=='NotAllowedError'&&name!=='AbortError';player.pause();changed();
    if(!allowed()||name==='NotAllowedError')return;
    if(++failures<=2){later(()=>resume(),150*failures);return}
    const substitute=fallback(requested);
    if(substitute&&track===requested&&name!=='AbortError'){
-    track=substitute;failures=0;failure='';needsLoad=true;resume();
+    track=substitute;failures=0;failure='';needsLoad=true;resume();return;
+   }
+   // Keep trying the selected track after a long outage, without a tight loop.
+   needsLoad=true;
+   later(()=>resume(),Math.min(15000,1000*2**Math.min(4,failures-3)));
+  }
+  function started(){
+   pending=null;clear();failure='';monitor();changed();
+  }
+  function checkStart(attempt){
+   if(pending!==attempt||!allowed())return;
+   if(!player.paused&&player.currentTime!==attempt.pos){started();return}
+   if(player.paused||player.error){failed('PlaybackTimeout');return}
+   if(++attempt.checks>=4){failed('PlaybackTimeout');return}
+   later(()=>checkStart(attempt),2000);
+  }
+  // Preload on the same gesture-authorized element during an intro.
+  // Do not let gestures or focus events play it until the fight begins.
+  function prepare(next){
+   if(!next||prepared===next)return;
+   select(null);
+   try{load(next);prepared=next}catch{prepared=null}
+  }
+  function recover(){
+   if(allowed()&&failure!=='NotAllowedError'&&(failure||player.paused||player.error)){
+    resume(true);
    }
   }
   function resume(force=false){
    if(!allowed())return;
-   if(force&&failure){failures=0;clear();if(failure!=='NotAllowedError')needsLoad=true}
+   if(force&&player.paused&&!failure)invalidate();
+   if(force&&failure){clear();if(failure==='NotAllowedError')failures=0}
    if(pending||timer!==null)return;
-   if(failure&&failures>2&&!force)return;
+   if(failure==='NotAllowedError'&&!force)return;
+   if(player.ended){try{player.currentTime=0}catch{needsLoad=true}}
    if(player.error)needsLoad=true;
    if(needsLoad){try{load()}catch(e){failed(e?.name||'LoadError');return}}
-   if(!player.paused&&!failure){if(watch===null)monitor();changed();return}
+   if(!player.paused&&!player.ended&&!failure){if(watch===null)monitor();changed();return}
    failure='';
-   const id=epoch,attempt={};pending=attempt;
+   const id=epoch,attempt={pos:player.currentTime,checks:0};pending=attempt;
    try{
     const promise=player.play();
     // A stuck play promise must not block all subsequent gestures or runs.
-    later(()=>{if(pending===attempt)failed('PlaybackTimeout')},8000);
+    if(pending===attempt)later(()=>checkStart(attempt),2000);
     Promise.resolve(promise).then(()=>{
      if(id!==epoch||pending!==attempt)return;
-     pending=null;clear();failure='';monitor();changed();
+     if(player.paused){failed('AbortError');return}
+     started();
     },e=>{
      if(id!==epoch||pending!==attempt)return;
      failed(e?.name||'PlaybackError');
@@ -64,11 +96,14 @@
    changed();
   }
   function select(next){
+   if(!next)prepared=null;
    if(requested===next){resume(true);changed();return}
-   stop();requested=track=next;failure='';failures=0;needsLoad=!!next;
+   const ready=next&&prepared===next&&!player.error;
+   prepared=null;
+   stop();requested=track=next;failure='';failures=0;needsLoad=!!next&&!ready;
    if(next){
     // Load muted/hidden tracks too, so a later gesture starts the intended track.
-    try{load()}catch(e){failed(e?.name||'LoadError')}
+    if(needsLoad)try{load()}catch(e){failed(e?.name||'LoadError')}
     resume();
    }
    changed();
@@ -91,18 +126,14 @@
   player.addEventListener('playing',()=>{
    if(!allowed()){stop();changed();return}
    if(player.error||player.paused||player.readyState<2)return;
-   failure='';if(!pending)clear();changed();
+   started();
   });
-  for(const event of ['waiting','stalled']){
-   player.addEventListener(event,()=>{
-    if(allowed()&&!pending&&!player.paused&&timer===null)
-     later(()=>{if(allowed()&&!player.paused&&player.readyState<3)failed('PlaybackTimeout')},8000);
-    changed();
-   });
-  }
+  // Stalled/waiting events are advisory. The clock monitor owns stall detection,
+  // so a delayed event cannot replace the retry or pending-play timer.
+  for(const event of ['waiting','stalled'])player.addEventListener(event,changed);
   player.addEventListener('pause',()=>{
-   if(allowed()&&!needsLoad&&player.paused&&!failure&&!pending&&!player.ended){
-    clearTimeout(watch);watch=null;later(()=>resume(),250);
+   if(!stopping&&allowed()&&!needsLoad&&player.paused&&!failure&&!player.ended){
+    invalidate();later(()=>resume(),250);
    }
    changed();
   });
@@ -110,7 +141,7 @@
   // Native looping is preferred. Recover if the browser reports a genuine end.
   player.addEventListener('ended',()=>{if(allowed()&&player.ended){try{player.currentTime=0}catch{}resume(true)}changed()});
   player.loop=true;player.preload='auto';setVolume(volume);
-  return {select,resume,setVolume,visibility,state};
+  return {select,prepare,resume,recover,setVolume,visibility,state};
  }
  const api={create};if(typeof module!=='undefined')module.exports=api;else root.SurvivorBGM=api;
 })(globalThis);
