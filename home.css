@@ -55,3 +55,19 @@
 .edit-player input[aria-invalid=true]{border-color:#bd211c}
 .edit-player small{font:600 14px/1.6 system-ui;color:#673942}
 .profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lounge button.start-gate{position:absolute;inset:0;z-index:20;display:block;width:100%;height:100%;border:none;border-radius:0;box-shadow:none;background:linear-gradient(#210c2066,transparent 21%,transparent 66%,#1a091de6);color:#fff;padding:0;opacity:1;cursor:pointer;touch-action:manipulation;transform:none;filter:none}
+.start-gate>span{position:absolute;left:0;width:100%;text-align:center;white-space:nowrap}
+.start-logo{top:max(1.8%,env(safe-area-inset-top));font:italic 1000 9.8cqw/.96 Georgia,serif;letter-spacing:-.45cqw;color:#fff1ac;-webkit-text-stroke:1.3cqw #481c28;paint-order:stroke fill;text-shadow:0 .65cqw #c46a24,0 1cqw #462033;transform:rotate(-4deg)}
+.start-logo span{display:block;font:1000 3.8cqw/1.45 system-ui;letter-spacing:1.2cqw;padding-left:1.2cqw;color:white}
+.start-call{top:82%;transform:translateY(-50%);font:1000 5.8cqw/1.4 system-ui;letter-spacing:.42cqw;-webkit-text-stroke:1cqw #381b22;paint-order:stroke fill;text-shadow:0 .55cqw #321624,0 0 2cqw #38131b;animation:beckon 2s ease-in-out infinite}
+.start-call:before,.start-call:after{content:"✦";color:#ffda81;font-size:4.3cqw;margin:0 3cqw;vertical-align:middle}
+.start-version{bottom:max(2%,env(safe-area-inset-bottom));font:700 2.9cqw system-ui;color:#ffe6bd}
+@keyframes beckon{50%{opacity:.55}}
+@keyframes enterLounge{from{opacity:0;transform:translate(var(--dx,0),var(--dy,0))}to{opacity:1;transform:translate(0,0)}}
+@keyframes gateFade{to{opacity:0}}
+.arrive .start-gate{animation:gateFade .18s forwards}
+.arrive .room-bar,.arrive .room-nav,.arrive .room-btn:is(.menu,.news,.arrow){animation:enterLounge .34s .12s backwards}
+.arrive .room-bar{--dy:-100%}
+.arrive .room-nav{--dy:120%}
+.arrive .room-btn:is(.menu,.news,.arrow){--dy:0;--dx:160%;animation-delay:.16s}
+@media(prefers-reduced-motion:reduce){.start-call,.arrive *{animation:none!important}.arrive .start-gate{visibility:hidden}}
