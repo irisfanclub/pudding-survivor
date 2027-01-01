@@ -166,7 +166,7 @@ document.getElementById('reset').addEventListener('click',()=>{
  if(lesson){finishLesson(false);return}if(!running){UI.home();return}if(UI.prizeActive()||menuPaused||!canMove())return;
  menuPaused=true;clearInput();
  UI.battleMenu(()=>{menuPaused=false;clearInput();if(!tutorialPaused&&!game.progress.choices.length)canvas.focus()},
- ()=>{running=false;menuPaused=false;tutorialPaused=false;fight.abandoned=true;SurvivorStageFlow.clearCombat(fight);fight.magma=[];game.puddings=[];game.effects=[];resetStage();scene?.sync();clearInput();upgrade.hidden=true;updateCombatHUD();UI.home()})
+ ()=>{running=false;menuPaused=false;tutorialPaused=false;fight.abandoned=true;UI.settlePuddings(game,runMode);SurvivorStageFlow.clearCombat(fight);fight.magma=[];game.puddings=[];game.effects=[];resetStage();scene?.sync();clearInput();upgrade.hidden=true;updateCombatHUD();UI.home()})
 });
  function seeded(n){return()=>{n=(n+0x6D2B79F5)|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
  // Reset the finished simulation immediately, before initial equipment selection.

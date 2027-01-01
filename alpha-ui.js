@@ -7,7 +7,6 @@
  let onPreviewStage=()=>{},onPrepare=()=>Promise.resolve(),warning=null,damaged=false;
  const t=(ja,en)=>save.language==='ja'?ja:en;
  function warn(){
-
   if(!warning){warning=text('div','','save-alert');warning.setAttribute('role','alert');document.body.append(warning)}
   warning.textContent=damaged?t('保存データを読み込めません。上書きせず一時プレイ中です。設定から復元できます。','Unreadable save. Playing temporarily without overwriting it. Restore in Settings.'):t('保存できません。閉じる前に設定からバックアップしてください。','Not saved. Back up in Settings before closing.')
  }
@@ -18,11 +17,19 @@
    catch{damaged=true;warn()}
   }
  }catch{warn()}
- function persist(){
-
+ let dirtyName=false,refreshName=null;
+ addEventListener('storage',event=>{
+  if(dirtyName||damaged||event.key!==P.saveKey||!event.newValue)return;
+  let latest;
+  try{latest=P.validate(JSON.parse(event.newValue))}catch{return}
+  if(!latest.playerNumber)return;
+  save.playerName=latest.playerName;save.playerNumber=latest.playerNumber;
+  refreshName?.()
+ });
+ function persist(earned=0){
   if(damaged){warn();return false}
   try{
-   save=P.store(localStorage,save);
+   save=P.store(localStorage,save,false,{keepProfile:!dirtyName,earned});dirtyName=false;
    warning?.remove();warning=null;return true
   }catch{warn();return false}
  }
@@ -78,7 +85,7 @@
  document.addEventListener('click',e=>{resumeMusic();const button=e.target.closest?.('button');if(button&&!button.disabled&&!button.dataset.sfxPreview){sfx.unlock();sound('click')}},{capture:true});
  function text(tag,value,cls){let e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e}
  function btn(value,fn,cls='paper-button'){let e=text('button',value,cls);e.type='button';e.onclick=fn;return e}
- function show(title,...nodes){normalStartButton=null;resultMusicButton=null;resultMusicStatus=null;panel.hidden=false;body.replaceChildren(text('h1',title),...nodes);body.scrollTop=0;body.classList.toggle('home',title==='Pudding Survivor');panel.dataset.stage='';body.classList.remove('stage-screen')}
+ function show(title,...nodes){refreshName=null;body.querySelectorAll('video').forEach(video=>video.pause());normalStartButton=null;resultMusicButton=null;resultMusicStatus=null;panel.hidden=false;body.replaceChildren(text('h1',title),...nodes);body.scrollTop=0;body.classList.toggle('home',title==='Pudding Survivor');panel.dataset.stage='';body.classList.remove('stage-screen')}
  function grid(){return text('div','','paper-grid')}
  // Presentation only. Keep combat values, IDs and unlock data in the catalog.
  const gearCopy={
@@ -158,20 +165,6 @@
   img.decoding='sync';return img
  }
  // Keep the same responsive image alive across menu/result transitions.
- const homePicture=document.createElement('picture'),homePortrait=document.createElement('source'),homeArt=new Image();
- const homeLandscape='assets__home-v18.webp?v=40',homePortraitSrc='assets__home-portrait.webp?v=40',homeFallback='assets__home-forest.png?v=40';
- homePortrait.media='(orientation: portrait)';homePortrait.srcset=homePortraitSrc;homeArt.className='home-artwork';homeArt.loading='eager';homeArt.decoding='sync';homeArt.fetchPriority='high';
- let homeFallbackStep=0;
- function recoverHomeArt(){
-  if(homeFallbackStep===0){homeFallbackStep=1;homePortrait.remove();homeArt.src=homeLandscape}
-  else if(homeFallbackStep===1){homeFallbackStep=2;homeArt.src=homeFallback}
- }
- homeArt.addEventListener('error',recoverHomeArt);homePicture.append(homePortrait,homeArt);homeArt.src=homeLandscape;
- function warmHomeArt(){
-  if(homeArt.complete&&!homeArt.naturalWidth)recoverHomeArt();
-  if(typeof homeArt.decode==='function')homeArt.decode().catch(()=>{if(homeArt.complete&&!homeArt.naturalWidth)recoverHomeArt()});
- }
- warmHomeArt();
  let trainingStart;
  function trainingIntro(){
   const first=!save.trainingOffered;
@@ -194,15 +187,173 @@
   show(t('訓練クリア！','Training complete!'),text('p',t('魔力が100%になったら右下のボタンで魔力解放！','At 100% power, use the RAMPAGE button at the bottom right!')),
    btn(t('プレイ開始','Play'),chooseStage,'paper-button primary'),btn(t('ホームへ','Home'),home))
  }
+ const version=133;
+ const noticeKey='pudding-survivor:news-read';
+ let readNotice=0;
+ try{readNotice=Number(localStorage.getItem(noticeKey))||0}catch{}
+ function updates(){
+  return [
+   [version,t('ホームとセーブの修正','Home and save fixes'),t('通常の冒険は途中でホームに戻っても、集めたプリンが手元に残ります。','Keep collected puddings when returning home early from a normal adventure.'),t('別の画面で設定を変えると名前が元に戻る不具合を修正。所持品の表示と戦闘レポートの版番号も修正しました。','Fixed name rollbacks when changing settings in another tab, inventory visibility and the battle report version.')],
+   [132,t('ゲーム素材の整理','Asset organization'),t('画像や音源を整理しました。装備や敵の性能は変わりません。','Reorganized graphics and audio without changing equipment or enemy stats.')],
+   [131,t('ユニーク装備の目印','Unique equipment badges'),t('図鑑・所持品・装備選択で、解放済みのユニーク装備に金色のUが付きます。','Unlocked unique items now carry a gold U in the codex, inventory and equipment selection.')],
+   [130,t('実績の鍵','Awards icon'),t('ロック中の鍵を見やすい黄色に変更しました。','Changed the lock to yellow for better visibility.')],
+   [129,t('プレイヤー名と通貨表示','Player name and currencies'),t('左上の名前をタップすると変更できます。ジェムとゴールドは現在、表示のみです。','Tap your name to edit it. Gems and gold are display only for now.')],
+   [128,t('お知らせを追加','Update history'),t('ホーム右上のメガホンから、過去の更新内容を確認できます。','Open the megaphone on the home screen to review past updates.')],
+   [127,t('ホーム画面をリニューアル','A new home'),t('ソファでくつろぐアイリスとドリアンに待機アニメーションを追加。','Iris and Dorian now relax on the sofa with new idle animations.'),t('右の矢印か横スワイプでキャラを切り替え、そのまま冒険に出発できます。','Tap the arrow or swipe to switch heroes before your adventure.'),t('通常プレイで集めたプリンの合計をホームに表示します。','The home screen tracks puddings collected in normal runs.')],
+   [126,t('ドリアン参戦','Dorian joins the fight'),t('第1ステージをクリアすると、ドリアンと専用武器が解放されます。','Clear Stage 1 to unlock Dorian and his signature weapon.')],
+   [80,t('バランス調整｜プリン','Balance · Puddings'),t('敵が落とすプリンから獲得できる経験値を調整しました。','Adjusted the XP earned from puddings dropped by enemies.')],
+   [75,t('バランス調整｜第2ステージ','Balance · Stage 2'),t('グレイブドラゴンのブレスが追いかけてくる速度を下げました。','Slowed the tracking speed of the Grave Dragon’s breath.'),t('次のエリアへ移動すると、HPが全回復するようになりました。','Moving to the next area now fully restores HP.')],
+   [74,t('バランス調整｜武器と敵','Balance · Weapons and enemies'),t('帰還の魔刃と旋回の魔珠の威力を下げました。','Reduced the damage of the returning blade and orbiting orbs.'),t('通常の敵とボスのHP・攻撃力を引き上げました。','Increased HP and attack power for enemies and bosses.'),t('ステージごとにレベルアップに必要な経験値を調整しました。','Adjusted the XP required to level up in each stage.')]
+  ]
+ }
+ function addNotices(room,action){
+  const list=updates(),latest=list[0][0],name=t('お知らせ','News');
+  const trigger=action('news',name,open);
+  trigger.append(text('span',name,'room-caption'));
+  trigger.setAttribute('aria-haspopup','dialog');
+  const badge=text('span','!','news-badge');
+  if(readNotice<latest){trigger.append(badge);trigger.setAttribute('aria-label',name+t('（未読）',' (unread)'))}
+  room.append(trigger);
+  function open(){
+   const box=document.createElement('dialog'),heading=text('header'),feed=text('div','','news-feed');
+   box.className='news-window';box.setAttribute('aria-label',name);
+   const close=btn('×',()=>box.close(),'news-close');close.setAttribute('aria-label',t('閉じる','Close'));
+   heading.append(text('strong',name),close);feed.tabIndex=0;
+   for(const [version,title,...items] of list){
+    const entry=text('article'),head=text('h3'),rows=text('ul');
+    head.append(text('span','Ver. '+version),title);
+    for(const line of items)rows.append(text('li',line));
+    entry.append(head,rows);feed.append(entry)
+   }
+   box.append(heading,feed);room.append(box);
+   box.onclose=()=>{box.remove();trigger.focus()};
+   box.showModal();badge.remove();trigger.setAttribute('aria-label',name);
+   readNotice=latest;try{localStorage.setItem(noticeKey,String(latest))}catch{}
+  }
+ }
  function home(){selectMusic(homeMusic);if(!save.language){show('Language / 言語',btn('日本語',()=>{setLanguage('ja');home()}),btn('English',()=>{setLanguage('en');home()}));return}localize();if(!save.trainingOffered&&!save.runs&&!save.ultimateTutorialDone&&!save.guideMask){trainingIntro();return}
-  const layout=text('div','','home-layout'),hero=text('div','','home-keyvisual');homeArt.alt=t('魔法を放つアイリスと空中のプリン','Iris casting magic among floating puddings');hero.append(homePicture);
-  const puddings=text('div','','home-floating-puddings');puddings.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)puddings.append(text('span','','home-floating-pudding'));hero.append(puddings);
-  const particles=text('div','','home-sparks');particles.setAttribute('aria-hidden','true');for(let i=0;i<7;i++)particles.append(text('i','✦'));hero.append(particles);
-  const menu=text('div','','home-actions');menu.append(text('p',t('プリンを集め、魔法を組み合わせて生き残れ。','Collect pudding. Combine spells. Survive.')),btn(t('プレイ開始','Play'),()=>{mode='normal';chooseStage()},'paper-button primary home-play'),btn(t('装備図鑑','Spellbook'),book),btn(t('設定','Settings'),settings));menu.insertBefore(btn(t('戦闘訓練','Training'),trainingIntro,'paper-button train-link'),menu.children[2]);layout.append(hero,menu);
+  const room=text('div','','lounge'),stage=text('div','','room-scene'),avatar=text('div','','room-face');
+  const roster=characterRoster.filter(c=>c.playable&&(c.id!=='dorian'||dorianOpen()));
+  const art={iris:'Iris_home_Blender_v3',dorian:'Dorian_home_Blender_v5'};
+  let current,swapping=false,start;
+  function paint(dir=0){
+   const entry=roster.find(c=>c.id===hero)||roster[0];
+   hero=entry.id;avatar.replaceChildren(entry.art());avatar.title=entry.title();
+   const film=document.createElement('video'),path='assets__lounge__'+art[hero];
+   film.muted=film.defaultMuted=film.loop=film.playsInline=film.autoplay=true;
+   film.poster=path+'.webp';film.src=path+'.mp4';film.setAttribute('aria-label',entry.title());
+   const last=current;current=film;stage.append(film);film.play().catch(()=>{});
+   if(last){
+    last.pause();swapping=true;
+    const end=()=>{last.remove();swapping=false};
+    if(!film.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)end();
+    else{
+     const opts={duration:340,easing:'cubic-bezier(.22,.7,.25,1)'};
+     last.animate([{transform:'translateX(0)'},{transform:'translateX('+(-dir*100)+'%)'}],opts);
+     film.animate([{transform:'translateX('+(dir*100)+'%)'},{transform:'translateX(0)'}],opts).finished.then(end,end);
+    }
+   }
+  }
+  function cycle(dir){
+   if(swapping||roster.length<2)return;
+   hero=roster[(roster.findIndex(c=>c.id===hero)+dir+roster.length)%roster.length].id;
+   sound('select');paint(dir)
+  }
+  stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY]};
+  stage.onpointercancel=()=>start=null;
+  stage.onpointerup=e=>{if(!start)return;const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;
+   if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))cycle(dx<0?1:-1);else current.play().catch(()=>{})};
+  const motifs={
+   gem:'<path fill="#2660be" d="M3 24L16 8H48L61 24L32 57Z"/><path fill="#62eaff" d="M3 24L16 8H48L61 24Z"/><path fill="#38b8fb" d="M17 24L32 8L47 24L32 57Z"/><path d="M4 24H60" stroke-width="2"/><path d="M13 20L19 13H25" stroke="#fff" stroke-width="4"/>',
+   gold:'<circle fill="#b56521" cx="32" cy="34" r="28"/><circle fill="#ffdb58" cx="31" cy="30" r="26"/><circle fill="#ee9b22" stroke="#ab581b" cx="31" cy="30" r="19"/><path fill="#fff293" stroke="#ad5b18" stroke-width="2" d="M31 13L36 25L47 30L36 35L31 47L26 35L15 30L26 25Z"/><path stroke="#fff7ad" stroke-width="4" d="M11 21Q16 10 28 8"/>',
+   news:'<path fill="#b55832" d="M19 34L23 55Q25 61 35 55L29 33Z"/><path fill="#ffd78a" d="M7 22H25V41H7Q1 32 7 22Z"/><path fill="#f85c45" d="M19 22Q36 19 46 6L52 50Q35 40 19 41Z"/><path stroke="#ffce90" d="M25 26L39 20"/><ellipse transform="rotate(-9 48 28)" fill="#ffdb87" cx="48" cy="28" rx="10" ry="23"/><ellipse fill="#80233b" cx="49" cy="28" rx="5" ry="14"/><path stroke="#ffda72" d="M8 9L14 14M23 4L24 11"/>',
+   pudding:'<ellipse cx="32" cy="49" rx="29" ry="9" fill="#fff2d2"/><path fill="#ffbc38" d="M11 44L18 16H46L53 44Q32 55 11 44Z"/><ellipse fill="#ad4420" cx="32" cy="16" rx="14" ry="6"/><path stroke="#fff5aa" d="M22 27L19 39"/>',
+   book:'<path fill="#9a71cd" d="M5 14L30 8L56 15V54L31 49L5 55Z"/><path fill="#fff0c1" d="M32 49Q22 41 9 45V8Q24 5 32 13Q43 5 55 8V45Q42 41 32 49Z"/><path d="M32 14V47M15 19L25 21M15 27L25 29M39 21L49 18M39 29L49 26" stroke="#985832"/><path fill="#de3e4e" d="M39 36H47V56L43 52L39 56Z"/>',
+   bag:'<path fill="#ac5837" d="M12 53V22Q12 9 32 9T52 22V53Q32 60 12 53Z"/><path d="M24 9Q32-2 40 9M13 33H5V49H13M51 33H59V49H51" fill="#ed984b"/><path fill="#ec994c" d="M10 16H54V30Q32 43 10 30Z"/><path fill="#713343" d="M19 40H45V52H19Z"/><path fill="#70f3c5" d="M32 17L41 27L32 37L23 27Z"/>',
+   quest:'<path fill="#ffedb2" d="M8 6L19 9L51 46L46 51L9 19Z"/><path fill="#f49948" d="M33 45L45 33L50 38L38 50ZM42 48L48 42L59 54L54 59Z"/><path fill="#e2fbff" d="M56 5L54 19L21 51L13 43L45 10Z"/><path fill="#ffd24c" d="M7 36L13 31L33 51L28 57ZM5 54L16 43L21 48L10 60Z"/><circle cx="20" cy="44" r="5" fill="#e04b40"/>',
+   medal:'<path style="filter:grayscale(.85)" fill="#ffe39a" d="M18 13H4Q5 36 23 34M46 13H60Q59 36 41 34M15 7H49Q48 36 36 39V48L48 52V57H16V52L28 48V39Q16 36 15 7Z"/><path stroke="#321d12" stroke-width="10" d="M36 36V29A8 8 0 0 1 52 29V36"/><path stroke="#ffdf27" stroke-width="5" d="M36 36V29A8 8 0 0 1 52 29V36"/><rect x="29" y="34" width="30" height="25" rx="5" fill="#ffdf27" stroke="#321d12"/><circle cx="44" cy="44" r="3.7" fill="#321d12" stroke="none"/><path stroke="#321d12" stroke-width="4" d="M44 46V52"/>',
+   menu:'<path stroke="#fff1c4" stroke-width="5" d="M13 17H51M13 32H51M13 47H51"/>',
+   arrow:'<path fill="#ffdc83" d="M18 8L49 32L18 56L18 43L31 32L18 21Z"/>'
+  };
+  function iconArt(id){const el=text('span','','room-icon');el.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="#361c25" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">'+motifs[id]+'</svg>';return el}
+  function action(id,name,fn){
+   const b=btn('',fn,'room-btn '+id);b.setAttribute('aria-label',name);b.append(iconArt(id));return b
+  }
+  const bar=profileBar(room,avatar,action,iconArt);
+  const nav=text('nav','','room-nav');
+  for(const [key,name,fn] of [['book',t('図鑑','Codex'),book],['quest',t('冒険','Adventure'),()=>{mode='normal';chooseStage()}],['bag',t('所持品','Inventory'),inventory],['medal',t('実績','Awards'),null]]){
+   const b=action(key,name,fn);b.append(text('span',name));b.disabled=!fn;nav.append(b)
+  }
+  room.append(stage,bar,nav);
+  addNotices(room,action);
+  if(roster.length>1)room.append(action('arrow',t('キャラ切替','Switch hero'),()=>cycle(1)));
+  show('',room);body.firstElementChild.remove();panel.dataset.stage='lounge';refreshName=bar.refreshName;paint();
+ }
+ function profileBar(room,avatar,action,iconArt){
+  if(!save.playerNumber){save.playerNumber=100000+Math.floor(Math.random()*900000);persist()}
+  const fallback=()=>t('プレイヤー','Player')+save.playerNumber;
+  const bar=text('div','','room-bar'),profile=text('div','','room-profile'),wallet=text('div','','room-wallet');
+  const nameButton=btn('',editName,'room-player');
+  function displayName(){
+   const value=save.playerName||fallback();
+   nameButton.replaceChildren(text('b',value),text('span','✎'));
+   nameButton.setAttribute('aria-label',t('名前変更','Edit name')+' · '+value)
+  }
+  function editName(){
+   const box=document.createElement('dialog'),form=document.createElement('form'),input=document.createElement('input');
+   box.className='news-window edit-player';
+   const title=t('プレイヤー名','Player name');
+   box.setAttribute('aria-label',title);
+   input.setAttribute('aria-label',title);input.autocomplete='off';input.placeholder=fallback();input.value=save.playerName;
+   const hint=text('small',t('12文字まで。空欄で保存すると初期名に戻ります。','Up to 12 characters. Save a blank name to reset it.'));
+   const cancel=btn(t('キャンセル','Cancel'),()=>box.close()),submit=btn(t('保存','Save'),null,'paper-button primary');
+   submit.type='submit';
+   function check(){
+    const v=input.value.trim();
+    submit.disabled=Array.from(v).length>12||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v);
+    input.setAttribute('aria-invalid',String(submit.disabled))
+   }
+   input.oninput=check;
+   input.onkeydown=e=>e.stopPropagation();
+   form.onsubmit=e=>{
+    e.preventDefault();check();if(submit.disabled)return;
+    save.playerName=input.value.trim();dirtyName=true;persist();displayName();box.close()
+   };
+   const row=text('div','','profile-actions');row.append(cancel,submit);
+   form.append(input,hint,row);box.append(text('header',title),form);
+   box.onclose=()=>{box.remove();nameButton.focus()};
+   room.append(box);box.showModal();input.focus();input.select()
+  }
+  bar.refreshName=displayName;displayName();
+  for(const [id,label,amount] of [['pudding',t('プリン','Puddings'),save.puddingCount],['gem',t('ジェム','Gems'),save.gems],['gold',t('ゴールド','Gold'),save.gold]]){
+   const counter=text('div','','room-count'),full=amount.toLocaleString();
+   counter.title=label+' '+full;counter.setAttribute('aria-label',counter.title);
+   const value=full.length>7?new Intl.NumberFormat(t('ja','en'),{notation:'compact',maximumSignificantDigits:3}).format(amount):full;
+   counter.append(iconArt(id),text('span',value));wallet.append(counter)
+  }
+  profile.append(nameButton,wallet);
+  const menu=action('menu',t('メニュー','Menu'),settings);
+  menu.append(text('span',t('メニュー','Menu'),'room-caption'));
+  bar.append(avatar,profile,menu);
+  return bar
+ }
+ function inventory(){
+  const nodes=[],detail=text('div','','gear-detail-host');
+  for(const group of A.categories){
+   const grid=text('div','','gear-picker-grid');
+   for(const id of group.ids.filter(gearOpen)){
+    const item=A.catalog.equipment.get(id);
+    grid.append(gearTile(item,()=>{detail.replaceChildren(gearDetail(item,true));detail.scrollIntoView({block:'nearest'})}))
+   }
+   nodes.push(grid)
+  }
+  show(t('所持品','Inventory'),...nodes,detail,btn(t('戻る','Back'),home))
+ }
+ function fanSupport(){
   const support=text('aside','','fan-support');support.append(text('strong','Support Iris Fan Club!'));
   const link=text('a','','fan-youtube');link.href='https://www.youtube.com/@irisfanclub';link.target='_blank';link.rel='noopener noreferrer';link.append(text('span','▶','youtube-mark'),text('span','Iris Fan Club'));support.append(link);
   const codeRow=text('div','','fan-code');const copy=btn(t('コピー','Copy'),async()=>{try{await navigator.clipboard.writeText('IRISFC777');copy.textContent=t('コピー済み！','Copied!');setTimeout(()=>{if(copy.isConnected)copy.textContent=t('コピー','Copy')},1400)}catch{copy.textContent=t('コピーできません','Copy failed')}},'paper-button copy-code');copy.setAttribute('aria-live','polite');codeRow.append(text('span','Creator Code: IRISFC777'),copy);support.append(codeRow,text('small',t('Hero Wars: Alliance 公式Webショップ用のコードです。このゲーム内では使用できません。','For the Hero Wars: Alliance official web shop, not for use in this game.')));
-  show('Pudding Survivor',layout,support,text('small',t('v126 · 非公式ファンゲーム','v126 · Unofficial fan game'),'home-version'));body.firstElementChild.replaceChildren(text('span','Iris: ','title-iris'),text('span','Pudding Survivor','title-pudding'));panel.dataset.stage='home-v18';warmHomeArt();
+  return support
  }
  const characterRoster=[{id:'iris',playable:true,art:iris,title:()=>t('アイリス','Iris'),detail:()=>t('強大な魔力を持つ魔法使い。その力の大半をプリンのために使っている。','A mage of immense power. She uses most of it for pudding.')},{id:'dorian',playable:true,art:()=>{const img=document.createElement('img');img.src='assets__dorian-portrait.png';img.alt=t('ドリアン','Dorian');img.width=256;img.height=256;return img},title:()=>t('ドリアン','Dorian'),detail:()=>t('『Vampire Survivors』と間違えて参戦したようです。','Looks like he joined the wrong game. He thought this was Vampire Survivors.')}];
  let selectedStage=1;
@@ -215,7 +366,7 @@
    {n:3,ja:'',en:'',art:null}
   ];
   for(const e of entries){
-   const available=stageOpen(e.n),b=btn('',()=>{if(!stageOpen(e.n))return;selectedStage=e.n;onPreviewStage(e.n);selected=[];character()},'paper-card stage-pick-card'+(available?'':' locked'));
+   const available=stageOpen(e.n),b=btn('',()=>{if(!stageOpen(e.n))return;selectedStage=e.n;onPreviewStage(e.n);selected=[];selectStage(0,hero==='dorian'?'blood':null)},'paper-card stage-pick-card'+(available?'':' locked'));
    b.disabled=!available;b.dataset.stageChoice=String(e.n);
    if(e.art){const img=document.createElement('img');img.src=e.art;img.alt='';img.className='stage-pick-art';b.append(img)}
    b.append(text('strong',stageTitle(e.n)));
@@ -230,30 +381,6 @@
   const box=text('div','','drain-progress');
   box.append(text('small',t('点滴の解放まで　累計吸血 ','Unlock IV · HP drained ')+value.toLocaleString('en-US')+' / 5,000 HP'));
   const bar=text('progress');bar.max=P.drainTarget;bar.value=value;bar.setAttribute('aria-label',t('累計吸血量','HP drained'));box.append(bar);return box
- }
- function character(){
-  const a=text('div','','character-roster');
-  for(const entry of characterRoster){
-   const dorian=entry.id==='dorian',available=entry.playable&&(!dorian||dorianOpen());
-   const i=text('article','','char-card roster-card'+(available?' available':' unavailable'));
-   const frame=text('div','','roster-art');frame.append(entry.art());
-   i.append(frame,text('strong',entry.title()+(dorian?t('｜吸血鬼',' · Vampire'):'')),text('small',entry.detail()));
-   if(dorian){
-    const info=text('div','','dorian-info');
-    info.append(text('small',t('吸血　与ダメージの0.5%を回復','Life steal · Heal 0.5% of damage dealt')),
-     text('small',t('ULT　巨大コウモリに変身。10秒間、火力が約1.5倍。','ULT · Giant bat for 10s, about 1.5× damage per second.')));
-    i.append(info);
-    if(available&&!gearOpen('iv'))i.append(drainProgress())
-   }
-   if(available)i.append(btn(t('初期装備を選ぶ','Choose equipment'),()=>{sound('select');hero=entry.id;selected=[];selectStage(0,dorian?'blood':null)},'paper-button primary roster-action'));
-   else{
-    const lock=text('span','','roster-lock');lock.setAttribute('aria-hidden','true');
-    const disabled=btn(t('第1ステージクリアで解放','Clear Stage 1 to unlock'),null,'paper-button roster-action');disabled.disabled=true;
-    i.append(lock,disabled)
-   }
-   a.append(i)
-  }
-  show(t('キャラクター選択','Select character'),a,btn(t('戻る','Back'),chooseStage))
  }
 
  let selected=[];
@@ -286,13 +413,22 @@
   const [note]=tip(2,ja+' プリンを集めてレベルアップ！',en+' Collect puddings to level up.');
   if(note){note.classList.add('battle-tip');document.body.append(note);setTimeout(()=>note.remove(),3000)}
  }
- function gearTile(i,onClick,chosen=false,locked=false){const b=btn('',onClick,'paper-card gear-tile category-'+i.type+(chosen?' selected':'')+(locked?' gear-locked':'')+(i.unique?' unique-gear':''));b.append(secret(i)?mysteryIcon():icon(i),text('strong',secret(i)?mysteryName():label(i)));if(chosen)b.append(text('span',t('装備中','Equipped'),'tile-lock'));if(locked)b.append(text('span',t('未解放','Locked'),'tile-lock'));b.setAttribute('aria-pressed',String(chosen));return b}
+ function equipmentIcon(item,locked=false){
+  const art=icon(item);
+  if(!item.unique||locked||!gearOpen(item.id))return art;
+  const wrap=text('span','','unique-emblem'),badge=text('span','U','unique-letter');
+  badge.setAttribute('aria-label',t('ユニーク','Unique'));
+  badge.title=t('ユニーク','Unique');
+  wrap.append(art,badge);
+  return wrap
+ }
+ function gearTile(i,onClick,chosen=false,locked=false){const b=btn('',onClick,'paper-card gear-tile category-'+i.type+(chosen?' selected':'')+(locked?' gear-locked':'')+(i.unique?' unique-gear':''));b.append(secret(i)?mysteryIcon():equipmentIcon(i,locked),text('strong',secret(i)?mysteryName():label(i)));if(chosen)b.append(text('span',t('装備中','Equipped'),'tile-lock'));if(locked)b.append(text('span',t('未解放','Locked'),'tile-lock'));b.setAttribute('aria-pressed',String(chosen));return b}
  function gearDetail(i,inBook=false){const d=text('div','','gear-detail');if(!i){d.append(text('p',t('装備アイコンを選択してください','Select an equipment icon.')));return d}
   if(secret(i)){
    const title=text('div','','gear-detail-title');title.append(mysteryIcon(),text('strong',mysteryName()));
    d.append(title,text('small',t('解放条件：','Unlock: ')+t(i.unlockJa,i.unlockEn),'gear-unlock'));return d
   }
-  const title=text('div','','gear-detail-title');title.append(icon(i),text('strong',label(i)));const [effect,cost]=brief(i);
+  const title=text('div','','gear-detail-title');title.append(equipmentIcon(i),text('strong',label(i)));const [effect,cost]=brief(i);
   d.append(title,text('p',effect));
   if(cost)d.append(text('small',cost,'cost'));
   showUltimate(d,i,inBook);
@@ -325,7 +461,7 @@
    }
    next.disabled=group.length!==required(k);controls.replaceChildren(steps(k),uniqueCount(),text('p',t(...stageDescriptions[k]),'stage-help'))
   }
-  redraw();show(t(stageNames[k][0]+'を選択','Choose '+stageNames[k][1].toLowerCase()),...(k===0?tip(1,'武器1つ、攻撃補助2つ、生存能力2つを選ぼう。戦闘中に強化できるよ。攻撃補助が使えない武器は生存能力の選択に進むよ。','Pick 1 weapon, 2 attack supports and 2 survival items. Upgrade them during battle. Weapons without support slots skip straight to survival items.'):[]),controls,a,d,next,btn(t('戻る','Back'),()=>{if(k===0)character();else selectStage(k===2&&selected.some(id=>id==='31'||id==='33'||id==='34')?0:k-1)}));panel.dataset.stage=A.categories[k].type;body.classList.add('stage-screen')
+  redraw();show(t(stageNames[k][0]+'を選択','Choose '+stageNames[k][1].toLowerCase()),...(k===0?tip(1,'武器1つ、攻撃補助2つ、生存能力2つを選ぼう。戦闘中に強化できるよ。攻撃補助が使えない武器は生存能力の選択に進むよ。','Pick 1 weapon, 2 attack supports and 2 survival items. Upgrade them during battle. Weapons without support slots skip straight to survival items.'):[]),controls,a,d,next,btn(t('戻る','Back'),()=>{if(k===0)chooseStage();else selectStage(k===2&&selected.some(id=>id==='31'||id==='33'||id==='34')?0:k-1)}));panel.dataset.stage=A.categories[k].type;body.classList.add('stage-screen')
  }
  function confirmLoadout(){
   const a=text('div','','gear-picker-grid'),d=text('div','','gear-detail-host'),focus=id=>d.replaceChildren(gearDetail(A.catalog.equipment.get(id)));for(const id of selected){const i=A.catalog.equipment.get(id);a.append(gearTile(i,()=>focus(id),true))}
@@ -368,7 +504,7 @@
      t('。プレイ回数 ',' · Runs ')+merged.runs+t('、ステージ2 ',' · Stage 2 ')+(merged.stage1Cleared?t('解放済み','unlocked'):t('未解放','locked'))+
      (damaged?t('。読み込めなかった端末データを置き換えます。',' This replaces unreadable local data.'):'');
     const apply=btn(t('復元を確定','Confirm restore'),()=>{
-     try{save=P.store(localStorage,P.merge(save,data),damaged)}
+     try{save=P.store(localStorage,P.merge(save,data),damaged);dirtyName=false}
      catch{warn();status.textContent=t('復元できません。ファイルを保管してください。','Restore failed. Keep your file.');return}
      damaged=false;warning?.remove();warning=null;actions.replaceChildren();
      localize();setMusicVolume(save.bgm);sfx.setVolume();
@@ -413,7 +549,7 @@
   setTimeout(()=>{if(dialog.isConnected)sound('equip')},reduced?0:920);
   setTimeout(()=>{if(dialog.isConnected){done.disabled=false;done.focus?.()}},reduced?250:1550)
  }
- function settings(){const fields=volumeFields();fields.unshift(btn(t('セーブデータ・引き継ぎ','Save & transfer'),saveMenu));fields.push(text('p',t('BGM：魔王魂 ひとときの休息（ホーム）／bravery heart（通常戦闘）／オリジナル（ボス戦）／RandomMind Medieval: Victory Theme・Defeat Theme（CC0）','BGM: MaouDamashii — Fantasy 10 (home) / bravery heart (battle) / original boss theme / RandomMind — Medieval: Victory Theme & Defeat Theme (CC0).')),text('p',t('2-2：Battle Theme A — cynicmusic（CC0）／配布元：https://opengameart.org/content/battle-theme-a ／ループ加工済み（0.35秒クロスフェード）','2-2: Battle Theme A — cynicmusic (CC0) / Source: https://opengameart.org/content/battle-theme-a / Loop edited (0.35 s crossfade)')),text('p',t('2-3：Goliath — Scott Buckley（CC BY 4.0）／配布元：https://www.scottbuckley.com.au/library/goliath/ ／ライセンス：https://creativecommons.org/licenses/by/4.0/ ／ループ加工済み（0.35秒クロスフェード）','2-3: Goliath — Scott Buckley (CC BY 4.0) / Source: https://www.scottbuckley.com.au/library/goliath/ / License: https://creativecommons.org/licenses/by/4.0/ / Loop edited (0.35 s crossfade)')),btn(t('効果音を試す','Preview SFX'),sound),btn(t('言語を変更','Change language'),()=>{show('Language / 言語',btn('日本語',()=>{setLanguage('ja');settings()}),btn('English',()=>{setLanguage('en');settings()}),btn(t('戻る','Back'),settings))}),btn(t('戻る','Back'),home));show(t('設定','Settings'),...tip(16,'このブラウザに自動保存されます。サイトデータを削除すると進行が失われるので、定期的にバックアップを作成してください。','Progress autosaves in this browser. Clearing site data erases your progress. Back up regularly.'),...fields)}
+ function settings(){const fields=[btn(t('戦闘訓練','Training'),trainingIntro),...volumeFields(),fanSupport(),text('small','v'+version+t(' · 非公式ファンゲーム',' · Unofficial fan game'))];fields.unshift(btn(t('セーブデータ・引き継ぎ','Save & transfer'),saveMenu));fields.push(text('p',t('BGM：魔王魂 ひとときの休息（ホーム）／bravery heart（通常戦闘）／オリジナル（ボス戦）／RandomMind Medieval: Victory Theme・Defeat Theme（CC0）','BGM: MaouDamashii — Fantasy 10 (home) / bravery heart (battle) / original boss theme / RandomMind — Medieval: Victory Theme & Defeat Theme (CC0).')),text('p',t('2-2：Battle Theme A — cynicmusic（CC0）／配布元：https://opengameart.org/content/battle-theme-a ／ループ加工済み（0.35秒クロスフェード）','2-2: Battle Theme A — cynicmusic (CC0) / Source: https://opengameart.org/content/battle-theme-a / Loop edited (0.35 s crossfade)')),text('p',t('2-3：Goliath — Scott Buckley（CC BY 4.0）／配布元：https://www.scottbuckley.com.au/library/goliath/ ／ライセンス：https://creativecommons.org/licenses/by/4.0/ ／ループ加工済み（0.35秒クロスフェード）','2-3: Goliath — Scott Buckley (CC BY 4.0) / Source: https://www.scottbuckley.com.au/library/goliath/ / License: https://creativecommons.org/licenses/by/4.0/ / Loop edited (0.35 s crossfade)')),btn(t('効果音を試す','Preview SFX'),sound),btn(t('言語を変更','Change language'),()=>{show('Language / 言語',btn('日本語',()=>{setLanguage('ja');settings()}),btn('English',()=>{setLanguage('en');settings()}),btn(t('戻る','Back'),settings))}),btn(t('戻る','Back'),home));show(t('設定','Settings'),...tip(16,'このブラウザに自動保存されます。サイトデータを削除すると進行が失われるので、定期的にバックアップを作成してください。','Progress autosaves in this browser. Clearing site data erases your progress. Back up regularly.'),...fields)}
  function battleMenu(resume,leave){
   function menu(){show(t('一時停止','Paused'),btn(t('戦闘再開','Resume'),()=>{panel.hidden=true;resume()},'paper-button primary'),btn(t('音量設定','Audio settings'),audio),btn(t('ホームに戻る','Return home'),confirmLeave));panel.dataset.stage='pause'}
   function audio(){show(t('音量設定','Audio settings'),...volumeFields(),btn(t('効果音を試す','Preview SFX'),sound),btn(t('戻る','Back'),menu));panel.dataset.stage='pause'}
@@ -442,9 +578,16 @@
  function discover(ids,runMode){if(runMode!=='normal')return;for(const id of ids)if(!save.discovered.includes(id))save.discovered.push(id);persist()}
  let pendingUnlocks=[];
  function recordKills(kills,runMode){if(runMode!=='normal'||kills<1000||P.coreAvailable(save,'05'))return;pendingUnlocks.push(...P.recordCoreUnlocks(save,{mode:runMode,kills}));persist()}
- function result(g,f,runMode,seed,stage=selectedStage){pauseMusic();const ids=[...g.progress.build.selected];discover(ids,runMode);const coreUnlocked=[...pendingUnlocks,...P.recordCoreUnlocks(save,{stage,clear:!!f.clear&&f.hp>0&&!f.abandoned,mode:runMode,kills:f.stats.kills,dragonDefeated:f.dragonDefeated})];pendingUnlocks=[];const stageUnlocked=P.recordStageClear(save,{stage,clear:!!f.clear&&f.hp>0&&!f.abandoned,mode:runMode});const ivUnlocked=P.recordDrain(save,g,runMode);if(runMode!=='test'&&(g.time>=90||f.clear))save.runs++;persist();
+ const settledRuns=new WeakSet();
+ function settlePuddings(g,runMode){
+  if(runMode!=='normal'||settledRuns.has(g))return;
+  settledRuns.add(g);
+  const earned=Number.isSafeInteger(g.score)&&g.score>0?g.score:0;
+  if(!persist(earned))save.puddingCount=Math.min(Number.MAX_SAFE_INTEGER,save.puddingCount+earned)
+ }
+ function result(g,f,runMode,seed,stage=selectedStage){pauseMusic();const ids=[...g.progress.build.selected];discover(ids,runMode);const coreUnlocked=[...pendingUnlocks,...P.recordCoreUnlocks(save,{stage,clear:!!f.clear&&f.hp>0&&!f.abandoned,mode:runMode,kills:f.stats.kills,dragonDefeated:f.dragonDefeated})];pendingUnlocks=[];const stageUnlocked=P.recordStageClear(save,{stage,clear:!!f.clear&&f.hp>0&&!f.abandoned,mode:runMode});const ivUnlocked=P.recordDrain(save,g,runMode);if(runMode!=='test'&&(g.time>=90||f.clear))save.runs++;if(runMode==='normal')settlePuddings(g,runMode);else persist();
  const seconds=Math.floor(f.clear?(g.clearTime??g.time):g.time),minutes=Math.floor(seconds/60),time=(f.clear?String(minutes).padStart(2,'0'):minutes)+':'+String(seconds%60).padStart(2,'0');
- report=['Pudding Survivor v126',t('結果','Result')+' · '+(f.clear?t('勝利','Victory'):f.abandoned?t('途中終了','Ended early'):t('敗北','Defeat')),stageTitle(stage),t('時間','Time')+' · '+time,'Lv. '+g.progress.level,t('プリン','Puddings')+' · '+g.score,t('撃破数','Kills')+' · '+f.stats.kills,ids.map(id=>label(A.catalog.equipment.get(id))+' Lv'+g.progress.gearRanks[id]).join(', ')].join('\n');
+ report=['Pudding Survivor v'+version,t('結果','Result')+' · '+(f.clear?t('勝利','Victory'):f.abandoned?t('途中終了','Ended early'):t('敗北','Defeat')),stageTitle(stage),t('時間','Time')+' · '+time,'Lv. '+g.progress.level,t('プリン','Puddings')+' · '+g.score,t('撃破数','Kills')+' · '+f.stats.kills,ids.map(id=>label(A.catalog.equipment.get(id))+' Lv'+g.progress.gearRanks[id]).join(', ')].join('\n');
  const list=text('div','','result-gear');for(const id of ids){const i=A.catalog.equipment.get(id),item=text('div','','result-item category-'+i.type);item.append(icon(i),text('span',label(i)),text('small','Lv. '+g.progress.gearRanks[id]));list.append(item)}
  const stats=text('div','','result-stats');for(const [name,value] of [[f.clear?t('クリアタイム','Clear time'):t('生存時間','Time survived'),time],[t('総討伐数','Total kills'),String(f.stats.kills)],[t('最終レベル','Final level'),String(g.progress.level)]]){const cell=text('div','','result-stat');cell.append(text('small',name),text('strong',value));stats.append(cell)}
  const won=f.clear,abandoned=!won&&f.abandoned;const banner=text('div','','result-illustration');if(!abandoned){banner.append(resultIllustration(won,g.progress.hero));if(won){const confetti=text('div','','victory-confetti');confetti.setAttribute('aria-hidden','true');for(let i=0;i<12;i++)confetti.append(text('i',''));banner.append(confetti)}}
@@ -466,5 +609,5 @@
  if(!abandoned){resultMusicButton=playBgm;selectMusic(won?victoryTrack:defeatTrack);}
  }
 
- const api={endTraining,levelTip,battleTip,prizeActive:()=>prizes.length>0,rollUnique,spinStorm:sfx.spinStorm,home,setDebugReady:()=>{debugReady=true;if(trainingStart)trainingStart.disabled=false;if(normalStartButton){normalStartButton.disabled=false;normalStartButton.textContent=t('戦闘開始','Start battle')}},battleMenu,localize,t,brief,icon,upgradeText,discover,recordKills,resetUnlockNotices:()=>{pendingUnlocks=[]},result,sound,rampage,bossMusic,prepareBossMusic,graveMusic,startGraveIntro:age=>sfx.startGraveIntro(age),stopGraveIntro:()=>sfx.stopGraveIntro(),pause:pauseMusic,setBegin:f=>onBegin=f,setPreviewStage:f=>onPreviewStage=f,setPrepare:f=>onPrepare=f,setRetry:f=>onRetry=f,ultimateTutorialDone:()=>save.ultimateTutorialDone===true,completeUltimateTutorial:()=>{save.ultimateTutorialDone=true;persist()}};root.SurvivorAlphaUI=api;
+ const api={settlePuddings,endTraining,levelTip,battleTip,prizeActive:()=>prizes.length>0,rollUnique,spinStorm:sfx.spinStorm,home,setDebugReady:()=>{debugReady=true;if(trainingStart)trainingStart.disabled=false;if(normalStartButton){normalStartButton.disabled=false;normalStartButton.textContent=t('戦闘開始','Start battle')}},battleMenu,localize,t,brief,icon,upgradeText,discover,recordKills,resetUnlockNotices:()=>{pendingUnlocks=[]},result,sound,rampage,bossMusic,prepareBossMusic,graveMusic,startGraveIntro:age=>sfx.startGraveIntro(age),stopGraveIntro:()=>sfx.stopGraveIntro(),pause:pauseMusic,setBegin:f=>onBegin=f,setPreviewStage:f=>onPreviewStage=f,setPrepare:f=>onPrepare=f,setRetry:f=>onRetry=f,ultimateTutorialDone:()=>save.ultimateTutorialDone===true,completeUltimateTutorial:()=>{save.ultimateTutorialDone=true;persist()}};root.SurvivorAlphaUI=api;
 })(globalThis);
