@@ -21,7 +21,7 @@
   g.moving=Math.hypot(g.x-ox,g.y-oy)>.02;g.walk=g.moving?g.walk+dt:0;
  }
  function clearCombat(f){
-  f.escapeTrail=null;
+  f.escapeTrail=null;f.ivTargets=[];f.bloodFx=[];
   if(f.friends){f.friends=[];f.friendFx=[]}
   for(const k of ['enemies','shots','hits','bursts','hazards','hostile','floors','delayed','damagePopups','killTimes','audit'])f[k]=[];
   f.event=null;f.eventAt=Infinity;f.ultimateBurst=null;f.remote=0;f.guard=0;f.next=Infinity;f.cool=Infinity;f.timers={};

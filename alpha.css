@@ -29,7 +29,9 @@
 .paper-card strong,.ability-text strong{font-size:18px;font-weight:950}
 .paper-grid,#choices{gap:14px}
 .paper-card .gain,.ability-text .gain{color:#006358;font-weight:850;font-size:16px}
-.paper-card .cost,.ability-text .cost{color:#a12748;font-size:14px;font-weight:750}
+.paper-card .cost,.ability-text .cost,.gear-detail .cost,#alpha-menu[data-stage="debug"] .cost{color:#b31525;font-size:14px;font-weight:850;line-height:1.4}
+.gear-detail .cost{border-inline-start:3px solid currentColor;padding-inline-start:8px}
+.gear-detail .gear-note{color:#583d69;font-weight:700}
 #upgradelevel,.upgrade-panel p,.rank,.ability-text small{color:#502967}
 .upgrade-card:hover,.upgrade-card:focus-visible,.paper-button:hover,.paper-card:not(:disabled):hover{background:#ffec98;border-color:var(--ink);outline:2px solid #fd6283}
 #brand,.score,#reset,#hint{background:#332040;color:white;border:3px solid #1d1129;border-radius:14px 6px 18px 8px;box-shadow:2px 3px #20102a}
@@ -52,7 +54,7 @@
 .gear-card{align-items:center;text-align:center;gap:5px;padding:10px;min-width:0}
 .category-core{background:#f3e2ff!important;border-color:#633285!important}.category-technique{background:#e1f1ff!important;border-color:#245e9a!important}.category-relic{background:#e3f7df!important;border-color:#30734a!important}
 .gear-card.selected{outline:3px solid #ffbd2b;outline-offset:-6px}
-.gear-art{display:block;width:88px;height:88px;flex:none;border:2px solid #32233c;border-radius:13% 8% 12% 7%;background-image:url('assets__trial-icons.png');background-size:500% 200%;background-repeat:no-repeat;background-color:#fff9e4}
+.gear-art{display:block;width:88px;height:88px;flex:none;border:2px solid #32233c;border-radius:13% 8% 12% 7%;background-image:url('assets/trial-icons.png');background-size:500% 200%;background-repeat:no-repeat;background-color:#fff9e4}
 .upgrade-card .gear-art{width:58px;height:58px}
 .upgrade-card .rank{color:#362449;font-size:13px}
 #alpha-content.home .alpha-hero img{width:min(180px,42vw);height:180px;object-fit:contain;display:block}
@@ -84,7 +86,7 @@
 .roster-card small{font-size:13px;font-weight:800;color:#65435e}
 .roster-card.unavailable{background:#e4dbef;box-shadow:3px 4px var(--ink),inset 0 0 0 3px #c9b5e4}
 .unavailable .roster-art{background:radial-gradient(#8b78a1 1px,transparent 1.6px) 0 0/11px 11px,repeating-conic-gradient(#bca7dc 0 15deg,#d4c5e6 15deg 30deg)}
-.unavailable .roster-art img{height:87%;filter:brightness(0) drop-shadow(3px 3px 0 #967eac)}
+.unavailable .roster-art img{height:94%;filter:drop-shadow(3px 3px 0 #967eac)}
 .roster-lock{position:absolute;top:18px;right:18px;width:26px;height:24px;background:#ffd968;border:3px solid var(--ink);border-radius:6px;box-shadow:2px 2px var(--ink);z-index:1}
 .roster-lock:before{content:'';position:absolute;left:4px;top:-12px;width:10px;height:12px;border:3px solid var(--ink);border-bottom:0;border-radius:8px 8px 0 0}
 .roster-lock:after{content:'';position:absolute;background:var(--ink);width:4px;height:8px;left:8px;top:5px;border-radius:2px}
@@ -93,7 +95,7 @@
 @media(max-width:520px){.character-roster{gap:9px}.roster-card{padding:7px;gap:7px}.roster-lock{top:15px;right:12px;transform:scale(.8)}.roster-card small{font-size:11px}.roster-art{height:clamp(114px,26vh,180px)}}
 /* v16: battle comic HUD — all values/controls are still fed by the v15 engine. */
 #brand{padding:8px 10px 8px 62px;position:relative;width:min(280px,64vw);background:#fff5d8;border:3px solid #322039;box-shadow:4px 5px #322039,inset 0 0 0 2px #f3cf83;border-radius:12px 6px 15px 7px}
-#brand:before{content:'';display:block;position:absolute;top:10px;left:8px;width:44px;height:54px;background:#ffe5a2 url('assets__iris-idle.png') center 8%/65px auto no-repeat;border:2px solid #322039;border-radius:12px 5px 10px 7px;box-shadow:2px 2px #322039;transform:rotate(-3deg)}
+#brand:before{content:'';display:block;position:absolute;top:10px;left:8px;width:44px;height:54px;background:#ffe5a2 url('assets/iris-idle.png') center 8%/65px auto no-repeat;border:2px solid #322039;border-radius:12px 5px 10px 7px;box-shadow:2px 2px #322039;transform:rotate(-3deg)}
 #meter{height:24px;border:2px solid #322039;background:#ad7d91;overflow:hidden;border-radius:5px 10px 6px 4px}
 #life{background:repeating-linear-gradient(-50deg,transparent 0 12px,#ffffff20 12px 15px),linear-gradient(#ff88a0 0 26%,#ee4a70 26% 76%,#c73860 76%);transition:width 90ms linear}
 #hp{font-size:13px;line-height:20px;text-shadow:1px 1px #322039,-1px -1px #322039;font-weight:1000}
@@ -149,8 +151,11 @@
 
  /* v19: compact boss meter and one-time ultimate prompt. */
  #ultimate-guide:not([hidden]){position:fixed;inset:0;background:#21152e88;z-index:7;touch-action:none}
- #ultimate.ultimate-ready{background:#ffdc58;outline:2px solid #fff1a7;box-shadow:4px 5px #322039,0 0 20px #ffd65d;animation:ultimate-pulse 1s ease-in-out infinite}
- @keyframes ultimate-pulse{50%{box-shadow:4px 5px #322039,0 0 28px 6px #ffcc48;transform:rotate(-2deg) scale(1.05)}}
+ #ultimate.ultimate-ready{background:#ffdc58;outline:2px solid #fff1a7;box-shadow:4px 5px #322039,0 0 20px #ffd65d;animation:ultimate-pulse .82s ease-in-out infinite}
+ @keyframes ultimate-pulse{
+  0%,100%{background-color:#ffbf32;outline:2px solid #ffc44c;box-shadow:4px 5px #322039,0 0 6px #ffaf16}
+  45%,55%{background-color:#fffde4;outline:5px solid #fff;box-shadow:4px 5px #322039,0 0 22px 8px #ffbd28}
+ }
  @keyframes ultimate-glow{50%{box-shadow:4px 5px #322039,0 0 32px 8px #ffcc48;transform:translate(-50%,-50%) scale(1.04)}}
  #boss-hud{top:10px;width:min(230px,40vw);padding:4px 8px;font-size:12px;border-width:2px;box-shadow:2px 2px #42233d}
  #boss-hud>div{height:8px;margin-top:2px}
@@ -271,7 +276,7 @@
  #alpha-menu[data-stage="home-v18"] .home-floating-puddings{display:block;position:absolute;inset:0;z-index:1;pointer-events:none}
  #alpha-menu[data-stage="home-v18"] .home-floating-pudding{
    position:absolute;display:block;aspect-ratio:184/128;width:20%;
-   background-image:url("assets__home-forest.png");background-repeat:no-repeat;
+   background-image:url("assets/home-forest.png");background-repeat:no-repeat;
    background-size:834.7826% 800%;background-position:74.2604% 25.8929%;
    clip-path:polygon(5% 52%,12% 43%,19% 39%,23% 21%,32% 10%,45% 6%,62% 8%,76% 16%,84% 30%,88% 50%,97% 63%,98% 80%,90% 90%,78% 97%,54% 100%,34% 98%,15% 88%,5% 77%,1% 65%);
    animation:home-pudding-bob 4.6s ease-in-out infinite;will-change:transform;
@@ -324,6 +329,14 @@ body.stage-warping :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stic
 #alpha-menu[data-stage="defeat-v18"] .result-illustration{background:#392c43}
 #alpha-menu[data-stage="victory-v18"] .result-illustration{background:#c29c63}
 /* Dedicated test mode only; no changes to normal home or combat interface. */
+#alpha-menu[data-stage="debug"]{background:#30223d}
+#alpha-menu[data-stage="debug"] #alpha-content{width:min(100%,620px);max-height:calc(100dvh - 32px)}
+#alpha-menu[data-stage="debug"] h1{transform:none;font-size:32px}
+.debug-settings,.debug-starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.debug-settings label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:800;min-width:0}
+.debug-settings select{width:100%;min-width:0;background:#fff4da;color:#34283b;border:2px solid #58344a;border-radius:8px;padding:9px 6px;font:inherit}
+.debug-starts .paper-button{font-size:14px;min-width:0;white-space:normal}
+.debug-starts .paper-button:disabled{opacity:.5}
 
 /* RAMPAGE — a short, non-interactive overlay using the dedicated transparent Iris portrait. */
 #rampage-cutin[hidden]{display:none}
@@ -341,6 +354,7 @@ body.stage-warping :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stic
 @keyframes rampage-speed{from{transform:translateX(9%) skewY(-6deg)}to{transform:translateX(-9%) skewY(-6deg)}}
 @keyframes rampage-face{0%{transform:translateX(-40%)}18%,80%{transform:translateX(0)}100%{transform:translateX(15%)}}
 @keyframes rampage-title{0%{opacity:0;transform:translate(24%,-50%) skewX(-12deg) scale(1.18)}20%,80%{opacity:1;transform:translate(0,-50%) skewX(-12deg) scale(1)}100%{opacity:0;transform:translate(-20%,-50%) skewX(-12deg)}}
+.debug-languages{display:flex;gap:8px;justify-content:center}.debug-languages button{flex:1}.debug-languages [aria-pressed="true"]{outline:3px solid #c94552}.rampage-preview{background:#a4132b!important;color:#fff!important;font-weight:950}
 @media(prefers-reduced-motion:reduce){#rampage-cutin.active :is(.rampage-band,.rampage-lines,.rampage-face,.rampage-title){animation:none}}
 
 @media(orientation:portrait){.rampage-face img{height:128%;top:-22%}}
@@ -394,9 +408,9 @@ body.grave-intro #stage-status{top:76%;font-size:clamp(27px,5vw,79px);color:#fff
 
 /* Approved illustrated icons; original ten-icon sprite untouched. */
 .gear-art.new-gear-art{background-size:100% 100%;background-position:center;background-repeat:no-repeat;overflow:hidden}
-.gear-art.art-blade{background-image:url('assets__core-returning-blade.png')}
-.gear-art.art-orb{background-image:url('assets__core-orbiting-orbs.png')}
-.gear-art.art-fist{background-image:url('assets__core-golden-fist.png');border:2px solid #ffcf36;box-shadow:0 0 9px #f2b92b}
+.gear-art.art-blade{background-image:url('assets/core-returning-blade.png')}
+.gear-art.art-orb{background-image:url('assets/core-orbiting-orbs.png')}
+.gear-art.art-fist{background-image:url('assets/core-golden-fist.png');border:2px solid #ffcf36;box-shadow:0 0 9px #f2b92b}
 .gear-card.unique-gear{background:linear-gradient(145deg,#fff8d0,#eec34e);border-color:#b2780c;box-shadow:0 0 12px #e2ad49}
 .gear-flavor{font-style:italic;color:#65480c}.gear-unlock{font-weight:700;color:#583d69}.gear-locked{opacity:.78}
 
@@ -422,11 +436,12 @@ body.grave-intro #stage-status{top:76%;font-size:clamp(27px,5vw,79px);color:#fff
 /* v77: hide combat interface throughout the Grave Dragon death cinematic. */
 body.grave-death :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stick,#hint,#upgrade,#alpha-menu,#end,#portal-notice,#rampage-cutin,#stage-status){display:none!important}
 
-.gear-art.art-spin{background-image:url('assets__core-golden-spin-v84.png');border:2px solid #ffcf36;box-shadow:0 0 9px #f2b92b}
+.gear-art.art-spin{background-image:url('assets/core-golden-spin-v84.png');border:2px solid #ffcf36;box-shadow:0 0 9px #f2b92b}
 #alpha-menu .art-spin{display:inline-block;margin:auto;width:54px;height:54px}
 
-.gear-art.art-friends{background-image:url('assets__friends-v85.png');border:2px solid #ffcf36;box-shadow:0 0 9px #f2b92b}#alpha-menu .art-friends{display:block;margin:auto;width:54px;height:54px}
+.gear-art.art-friends{background-image:url('assets/friends-v85.png');border:2px solid #ffcf36;box-shadow:0 0 9px #f2b92b}#alpha-menu .art-friends{display:block;margin:auto;width:54px;height:54px}
 
+.gear-art.new-gear-art.art-iv,
 .gear-art.new-gear-art.art-counter{
  position:relative;border:2px solid #ffcf36;border-radius:17%;
  background:repeating-conic-gradient(from 5deg,#fff4ac 0deg 12deg,#ffcc32 12deg 24deg);
@@ -435,7 +450,7 @@ body.grave-death :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stick,
 /* Front idle portrait, atlas rectangle (44,0) to (212,116). */
 .gear-art.art-counter::before{
  content:'';position:absolute;inset:14% 0 auto;height:69.04762%;
- background:url('assets__counter-icon-v101.png') 0 0 / 100% 100% no-repeat;
+ background:url('assets/counter-icon-v101.png') 0 0 / 100% 100% no-repeat;
 }
 #alpha-menu .art-counter{margin:auto;width:54px;height:54px}
 
@@ -444,7 +459,7 @@ body.grave-death :is(#hud,#boss-hud,#event-hud,#ultimate-guide,#ultimate,#stick,
  background:repeating-conic-gradient(#ffcb34 0deg 12deg,#fff2a1 12deg 24deg);
  box-shadow:inset 0 0 0 1px #602036,0 0 9px #f2b92b
 }
-.gear-art.art-escape::before{content:'';position:absolute;inset:0;background:url('assets__escape-icon-v101.png') 0 0 / 100% 100% no-repeat}
+.gear-art.art-escape::before{content:'';position:absolute;inset:0;background:url('assets/escape-icon-v101.png') 0 0 / 100% 100% no-repeat}
 #alpha-menu .art-escape{margin:auto;width:54px;height:54px}
 .save-alert{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483645;pointer-events:none;font:bold 14px/1.45 system-ui,sans-serif;text-align:center;max-width:92vw;width:max-content;border-radius:12px;padding:9px 15px;box-sizing:border-box}
 .save-alert{bottom:calc(6px + env(safe-area-inset-bottom));background:#611c35;color:#fff;border:2px solid #ffbc94}
@@ -494,10 +509,29 @@ body:has(#skip-lesson:not([hidden])) #reset{visibility:hidden}
 #ultimate-guide>div{right:5vw;bottom:calc(100% - var(--uy,70vh) + 86px);font-size:clamp(15px,3vw,20px)}
 #ultimate-guide small{display:block;color:#ffe084;margin-top:4px}
 #ultimate-guide i{position:fixed;left:var(--ux);top:var(--uy);transform:translate(-50%,-110%);font:1000 67px/1 system-ui;color:#ffde39;text-shadow:0 0 14px #ff941a;animation:lesson-bounce .6s ease-in-out infinite alternate}
-#ultimate.ultimate-teach{z-index:11;animation:none;box-shadow:0 0 0 4px #fff29c,0 0 35px 10px #ffaf16}
+#ultimate.ultimate-teach{z-index:11;box-shadow:0 0 0 4px #fff29c,0 0 35px 10px #ffaf16}
 @keyframes lesson-bounce{to{transform:translate(-50%,-129%)}}
 @media(pointer:coarse){#ultimate-guide small{display:none}}
 @media(max-height:500px){#lesson-note{top:5px;width:42vw;font-size:13px;padding:6px}#ultimate-guide>div{font-size:14px;padding:7px}}
 @media(prefers-reduced-motion:reduce){#ultimate-guide i{animation:none}}
 
 body:has(>.save-alert) #alpha-menu{bottom:calc(86px + env(safe-area-inset-bottom))}
+.gear-art.art-blood{background-image:url('assets/dorian/blood.png')}
+.gear-art.art-iv::before{content:'';position:absolute;inset:8%;background:url('assets/dorian/iv.png') center / contain no-repeat}
+.dorian-run #brand:before{background-image:url('assets/dorian-portrait.png')}
+.dorian-run #ultimate{padding-left:42px}
+.dorian-run #ultimate:after{content:'';position:absolute;top:3px;bottom:13px;left:3px;width:38px;background:center/contain no-repeat url('assets/dorian/ult.png')}
+.roster-card.available .roster-art{grid-template-rows:minmax(0,1fr)}
+.roster-card.available .roster-art img{min-height:0}
+.roster-card.available small{overflow-wrap:anywhere;line-height:1.35}
+.dorian-info,.drain-progress{display:grid;gap:5px;width:100%;text-align:left;font-weight:800;line-height:1.4}
+.dorian-info{background:#fff2d9;color:#3c233e;border-radius:9px;padding:8px}
+.roster-card .dorian-info small{color:#44233e}
+.drain-progress{padding:7px 9px;background:#f7e4ed;color:#52203b;border-radius:8px}
+.drain-progress progress{width:100%;min-width:0;height:10px;accent-color:#b52449}
+.dorian-unlock{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(115deg,#ffdf88,#fff7d1);color:#542137}
+.dorian-unlock .art-iv,.dorian-unlock img{width:54px;height:54px;object-fit:contain}
+@media(prefers-reduced-motion:no-preference){
+ .dorian-unlock{animation:dorian-reveal .45s ease-out both}
+ @keyframes dorian-reveal{from{transform:scale(.9);opacity:0}70%{transform:scale(1.03)}to{transform:scale(1);opacity:1}}
+}

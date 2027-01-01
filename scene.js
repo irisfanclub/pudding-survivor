@@ -3,7 +3,7 @@
 const canvas=document.getElementById('game'),stick=document.getElementById('stick'),knob=document.getElementById('knob'),loading=document.getElementById('loading');
 const UI=SurvivorAlphaUI,A=SurvivorTrial,{TrialGame:AlphaGame}=SurvivorTrial,{BattleV13:AlphaBattle}=SurvivorBattleV13;let game=new AlphaGame(Math.random,A.ids),running=false,menuPaused=false,tutorialPaused=false,readyAnnounced=false,runMode='normal',runStage=1,seed=0;const keys=new Set(),moves=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD']);
 let width=window.innerWidth,height=window.innerHeight,pointer=null,scene=null;
-const legacyRender=false;
+const legacyRender=false,debugHitboxes=false;
 const {swordPolygon,FIREBALL_SIZE,SWORD_SPIN,ATTACK}=SurvivorBattleV13;
 const quality=SurvivorRenderQuality;let display=quality.plan(width,height,window.devicePixelRatio,{legacy:legacyRender});
 let joy={x:0,y:0,ox:0,oy:0},fight=new AlphaBattle();
@@ -25,23 +25,36 @@ function startGraveIntro(){
  if(graveIntro)return;
  flow.phase='grave-intro';clearInput();tutorialPaused=false;game.moving=false;game.walk=0;
  scene.playerRing.setVisible(false);document.body.classList.add('grave-intro');
- stageStatus.hidden=true;stageStatus.style.opacity='';UI.pause();
+ stageStatus.hidden=true;stageStatus.style.opacity='';UI.prepareBossMusic(3);
  graveIntro=SurvivorGraveIntro.create(scene,GA);graveIntroStarted=performance.now();graveIntroAge=0;
  scene.cameras.main.removeBounds();scene.cameraView();
  UI.startGraveIntro(()=>Math.max(0,(performance.now()-graveIntroStarted)/1000));
+}
+// The floor drawing and navigation share one obstacle layout for every retry.
+const graveProps=[null,[],[],[]],graveDecor=[];
+for(let i=1;i<24;i+=3)for(let j=1;j<20;j+=3){
+ if(Math.abs(i-12)<2&&Math.abs(j-10)<2)continue;
+ const n=(i*29+j*17+i*j)%11,p=isoView.project((i+.35)*100,(j+.4)*100);
+ const solid=[2,3,7,8].includes(n);
+ graveDecor.push({n,p,solid});
+ if(solid)graveProps[1].push({...isoView.inverse(p.x,p.y-6),r:n===2||n===3?21:15})
+}
+async function preparePaths(){
+ for(const area of [1,2])await SurvivorGraveyardCombat.prepareNav(area,graveProps[area])
 }
 function setupGraveArea(area){
  fight.escapeTrail=null;game.escapeUntil=0;
  clearGraveIntro();game.openPuddingArea();
  graveyardDebug=true;graveArea=area;flow.stage=2;fight.graveyardDebug=true;fight.debugArea=area;
- scene.restoreCourtyard();const props=area===1?scene.drawGraveyard(): (scene.drawGraveArea(area),[]);
+ if(area<3)scene.warmArea(area+1);
+ scene.restoreCourtyard();const props=area===1?scene.drawGraveyard(): (scene.drawGraveArea(area),graveProps[area]);
  const block=(x,y)=>GA.blocked(area,x,y,props);game.debugBlocked=block;game.debugMove=area===2?GA.moveCatacombPlayer:(...v)=>GA.move(block,...v);
  game.debugDropPlacement=area===2?p=>SurvivorGraveyardPerspective.placePudding(GA,SurvivorCatacombView,p,game.puddings,scene.puddingObstacles||[]):null;
  fight.debugBlocked=area===1?block:null;fight.debugMove=area===1?game.debugMove:null;
  fight.orbPoints=[];fight.orbField=null;fight.graveCombat=area<=2?new SurvivorGraveyardCombat.Combat(area,props,game.time,fight.stats.kills):null;
  if(fight.graveCombat){fight.cool=0;fight.guard=0;fight.event=null;fight.ultimateBurst=null;}
  Object.assign(game,GA.start(area),{moving:false,walk:0});screenFace='down';
- hidePortalNotice();flow.portal=null;flow.clearAge=0;setText(battleTime,areaLabel());if(area===3)UI.pause();else UI.graveMusic(area);if(fight.graveCombat)updateGraveObjective();
+ hidePortalNotice();flow.portal=null;flow.clearAge=0;setText(battleTime,areaLabel());if(area===3)UI.prepareBossMusic(3);else UI.graveMusic(area);if(fight.graveCombat)updateGraveObjective();
  if(area===1){
   const n=game.puddings.length;game.puddings=game.puddings.filter(p=>!block(p.x,p.y));while(game.puddings.length<n&&game.spawn()){}
  }else{game.puddings=[];game.effects=[]}
@@ -141,7 +154,7 @@ function ultimate(){
  if((flow.phase==='battle'||flow.phase==='arena')&&fight.activate(game)){
   if(lesson){lesson.phase='burst';lesson.elapsed=0;showLesson()}
   if(tutorialPaused){UI.completeUltimateTutorial();tutorialPaused=false}
-  canvas.focus({preventScroll:true});UI.rampage();updateCombatHUD()
+  canvas.focus({preventScroll:true});if(game.progress.hero!=='dorian')UI.rampage();updateCombatHUD()
  }
 }
 IrisTraining.bindButton(u,ultimate);
@@ -158,28 +171,31 @@ document.getElementById('reset').addEventListener('click',()=>{
  function seeded(n){return()=>{n=(n+0x6D2B79F5)|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
  // Reset the finished simulation immediately, before initial equipment selection.
  UI.setRetry(()=>{running=false;menuPaused=false;tutorialPaused=false;readyAnnounced=false;game=new AlphaGame(Math.random,A.ids);game.clearTime=0;fight=new AlphaBattle();resetStage();seed=0;clearInput();end.hidden=true;upgrade.hidden=true;document.querySelector('#choices').replaceChildren();document.querySelector('#upgrade-actions').replaceChildren();health();progressHUD();document.querySelector('#battle-time').textContent='0:00';scene?.cameras.main.resetFX();scene?.sync();updateCombatHUD()});
- UI.setBegin(({mode,ids,unlocked,stage=1})=>{
-  menuPaused=false;tutorialPaused=false;readyAnnounced=false;seed=Math.floor(Math.random()*4294967296);runMode=mode==='training'?'training':'normal';runStage=stage===2?2:1;
-  UI.resetUnlockNotices();game=new AlphaGame(seeded(seed),unlocked,runStage);game.clearTime=0;fight=new AlphaBattle();resetStage();if(runMode==='normal')game.onUniqueKill=e=>{UI.rollUnique(e);if(UI.prizeActive())clearInput()};game.progress.setEquipment(ids,fight);UI.discover(ids,runMode);lesson=runMode==='training'?new IrisTraining.Training(game,fight):null;
+ UI.setBegin(({mode,hero='iris',ids,unlocked,stage=1})=>{
+  menuPaused=false;tutorialPaused=false;readyAnnounced=false;seed=Math.floor(Math.random()*4294967296);runMode=mode;runStage=stage===2?2:1;
+  UI.resetUnlockNotices();game=new AlphaGame(seeded(seed),unlocked,runStage);game.clearTime=0;fight=new AlphaBattle();resetStage();if(runMode==='normal')game.onUniqueKill=e=>{UI.rollUnique(e);if(UI.prizeActive())clearInput()};game.progress.hero=hero;game.progress.setEquipment(ids,fight);UI.discover(ids,runMode);lesson=runMode==='training'?new IrisTraining.Training(game,fight):null;
   clearInput();end.hidden=true;upgrade.hidden=true;running=true;document.querySelector('#battle-time').textContent='0:00';
-  showLesson();if(runStage===2)setupGraveArea(1);
+  showLesson();  if(runStage===2)setupGraveArea(1);
   health();progressHUD();scene?.sync();updateCombatHUD();canvas.focus();if(runMode==='normal')UI.battleTip(ids)
  });
  UI.home();
  document.addEventListener('contextmenu',e=>{if(running&&e.target.closest?.('#game,#hud,#ultimate,#ultimate-guide,#upgrade,#alpha-menu'))e.preventDefault()});
 function updateCombatHUD(){
+ const dorian=game.progress.hero==='dorian';
+ document.body.classList.toggle('dorian-run',dorian&&running);
  const charged=running&&(flow.phase==='battle'||flow.phase==='arena')&&fight.energy>=100&&!fight.cooldown(game)&&!fight.ultimateBurst,ready=charged&&!game.progress.choices.length;
  if(u.disabled===ready)u.disabled=!ready;
- if(charged&&!readyAnnounced){readyAnnounced=true;UI.sound('ready')}
+ if(ready&&!readyAnnounced){readyAnnounced=true;UI.sound('ready')}
  if(ready&&(lesson||!UI.ultimateTutorialDone())&&!tutorialPaused){
   tutorialPaused=true;u.focus({preventScroll:true});
   guide.querySelector('span').textContent=UI.t('敵を倒すと魔力がたまるよ。100%になったら右下をタップして魔力解放！','Defeat enemies to charge power. At 100%, tap RAMPAGE at the bottom right!');
+  if(dorian)guide.querySelector('span').textContent=game.progress.build.selected.has('05')?UI.t('右下をタップして巨大コウモリに変身！10秒間、魔珠の威力＋50％。','Tap to transform for 10s. +50% orb damage.'):UI.t('右下をタップして巨大コウモリに変身！10秒間、攻撃力＋25％・攻撃速度＋20％。','Tap to transform for 10s. +25% damage and +20% attack speed.');
   guide.querySelector('small').textContent=UI.t('PCではスペースキーでも発動','On PC, you can also press Space.');
   requestAnimationFrame(pointAtUltimate)
  }
  if(!charged)readyAnnounced=false;if(!ready)tutorialPaused=false;
  if(guide.hidden===tutorialPaused)guide.hidden=!tutorialPaused;u.classList.toggle('ultimate-ready',ready);u.classList.toggle('ultimate-teach',tutorialPaused);guide.setAttribute('aria-hidden',String(!tutorialPaused));
- const charge=Math.floor(fight.energy)+'%';if(u.style.getPropertyValue('--charge')!==charge)u.style.setProperty('--charge',charge);setText(u,fight.cooldown(game)>0?UI.t('再使用まで ','Cooldown ')+Math.ceil(fight.cooldown(game))+'s · '+Math.floor(fight.energy)+'%':ready?UI.t('魔力解放！','RAMPAGE!'):UI.t('魔力 ','POWER ')+Math.floor(fight.energy)+'%');
+ const charge=Math.floor(fight.energy)+'%';if(u.style.getPropertyValue('--charge')!==charge)u.style.setProperty('--charge',charge);setText(u,game.batUntil>game.time?UI.t('変身中 ','Bat ')+Math.ceil(game.batUntil-game.time)+'s':dorian&&ready?UI.t('変身！','Transform!'):fight.cooldown(game)>0?UI.t('再使用まで ','Cooldown ')+Math.ceil(fight.cooldown(game))+'s · '+Math.floor(fight.energy)+'%':ready?UI.t('魔力解放！','RAMPAGE!'):UI.t('魔力 ','POWER ')+Math.floor(fight.energy)+'%');
  const boss=fight.enemies.find(e=>e.boss&&e.hp),bar=bossHUD;if(bar.hidden===!!boss)bar.hidden=!boss;if(boss){setWidth(bossFill,(100*boss.hp/boss.max)+'%');setText(bossText,(boss.dragon?'GRAVE DRAGON · '+(boss.phase===2?'II':'I'):boss.archdemon?UI.t('大悪魔','ARCHDEMON')+' · '+(boss.phase===2?'II':'I'):UI.t('ボス','BOSS'))+' '+Math.ceil(boss.hp)+' / '+boss.max+(boss.frozenUntil>game.time?' ❄ '+UI.t('凍結中','FROZEN'):boss.freezeNeed?' ❄ '+boss.freezeStack+'/'+boss.freezeNeed:''))}
  const banner=eventHUD,event=fight.event;if(banner.hidden===!!event)banner.hidden=!event;setText(banner,event?UI.t(...eventNames[event.type]):'');
 
@@ -257,18 +273,16 @@ class PuddingScene extends Phaser.Scene{
  constructor(){super({key:'PuddingSurvivor'});}
  preload(){
   const cell=legacyRender?256:512;
-  this.load.spritesheet('directions',legacyRender?'assets__directions.png?v=3':'assets__directions-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
-  this.load.spritesheet('walk',legacyRender?'assets__iris-chibi.png':'assets__iris-chibi-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
-  this.load.image('idle','assets__iris-idle.png');
-
-  this.load.image('core-blade-projectile','assets__core-blade-projectile.png?v=72');
-  this.load.image('courtyard','assets__courtyard.png');
-  this.load.image('demon-front-source','assets__boss-atlas.png');
-  this.load.image('demon-side-source','assets__boss-side.png');
-  this.load.image('demon-back-source','assets__boss-back.png');
-  this.load.json('demon-rig','assets__demon-rig.json');
-
-  this.load.spritesheet('foes','assets__enemy-run.png',{frameWidth:256,frameHeight:256});
+  this.load.spritesheet('directions',legacyRender?'assets/directions.png?v=3':'assets/directions-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
+  this.load.spritesheet('walk',legacyRender?'assets/iris-chibi.png':'assets/iris-chibi-hd.png?v=17',{frameWidth:cell,frameHeight:cell});
+  SurvivorDorian.preload(this);this.load.image('idle','assets/iris-idle.png');
+  this.load.image('core-blade-projectile','assets/core-blade-projectile.png?v=72');
+  this.load.image('courtyard','assets/courtyard.png');
+  this.load.image('demon-front-source','assets/boss-atlas.png');
+  this.load.image('demon-side-source','assets/boss-side.png');
+  this.load.image('demon-back-source','assets/boss-back.png');
+  this.load.json('demon-rig','assets/demon-rig.json');
+  this.load.spritesheet('foes','assets/enemy-run.png',{frameWidth:256,frameHeight:256});
   this.load.on('loaderror',()=>{this.failed=true;loading.textContent=UI.t('アイリスの画像を読み込めません。再読み込みしてください。','Could not load the Iris artwork. Reload to try again.')});
  }
  queueWeaponAssets(ids){
@@ -279,16 +293,16 @@ class PuddingScene extends Phaser.Scene{
    if(frames)this.load.spritesheet(key,path,{frameWidth:256,frameHeight:256});
    else this.load.image(key,path);
   };
-  if(ids.includes('31'))sheet('iris-punch','assets__iris-punch-v76.png');
+  if(ids.includes('31'))sheet('iris-punch','assets/iris-punch-v76.png');
   if(ids.includes('32')){
-   sheet('iris-balance','assets__iris-balance-v84.png');
-   sheet('iris-spin','assets__iris-spin-v83.png',false);
+   sheet('iris-balance','assets/iris-balance-v84.png');
+   sheet('iris-spin','assets/iris-spin-v83.png',false);
   }
   if(ids.includes('33')){
-   sheet('counter-smoke','assets__counter-smoke-v91.png');
-   sheet('iris-counter','assets__iris-counter-v89.png');
+   sheet('counter-smoke','assets/counter-smoke-v91.png');
+   sheet('iris-counter','assets/iris-counter-v89.png');
   }
-  if(ids.includes('34'))sheet('escape','assets__escape-v92.png');
+  if(ids.includes('34'))sheet('escape','assets/escape-v92.png');
   return needed
  }
  setupSpin(){
@@ -300,52 +314,99 @@ class PuddingScene extends Phaser.Scene{
   }
   this.spinReady=true;
  }
+ // One Phaser loader per scene. Only hold it for the current batch.
+ withLoader(task){
+  const work=this.loaderTail.then(task);
+  this.loaderTail=work.catch(()=>{});
+  return work
+ }
  async prepareRun(stage,ids){
-  // Serialize retries and menu re-entry on Phaser's shared loader.
+  const area=stage===2?this.prepareArea(1):Promise.resolve();
+  const weapon=this.withLoader(async()=>{
   const needed=this.queueWeaponAssets(ids);
   if(needed.some(key=>!this.textures.exists(key))){
    await new Promise(resolve=>{this.load.once('complete',resolve);this.load.start()});
    if(needed.some(key=>!this.textures.exists(key)))throw Error('Weapon assets')
   }
   if(ids.includes('32'))this.setupSpin();
-  if(stage===2)await this.prepareGraveAssets()
+  });
+  await Promise.all([area,weapon])
+ }
+ graveFiles(area){
+  const files=[],load={};
+  for(const type of ['image','spritesheet'])load[type]=(...args)=>files.push({type,args});
+  if(area===1){
+   load.image('graveyard','assets/graveyard.png');
+   load.spritesheet('black-knight','assets/black-knight.png',{frameWidth:640,frameHeight:640});
+  }
+  if(area<3){
+   for(const key of area===1?['knight','archer']:['cart','wraith','curse'])
+    load.spritesheet('attack-'+key,'assets/attack-'+key+'.png',{frameWidth:320,frameHeight:320});
+   for(const key of area===1?['archer']:['cart','wraith']){
+    const cell=key==='cart'?320:256;
+    load.spritesheet('stage2-'+key,'assets/stage2-'+key+'.png',{frameWidth:cell,frameHeight:cell});
+   }
+  }
+  if(area>1){
+   const key=area===2?'catacomb':'mausoleum';
+   for(const suffix of ['approved','arena','atlas'])load.image(key+'-'+suffix,'assets/'+key+'-'+suffix+'.png');
+  }
+  if(area===3){
+   SurvivorGraveIntro.preload({load});
+   SurvivorGraveDeath.preload({load});
+   for(const k of ['charge','fire','mid','launch','flight','dive'])load.spritesheet('dragon-'+k,'assets/dragon-battle/'+k+'.png',{frameWidth:443,frameHeight:443});
+   for(let i=0;i<3;i++)load.image('dragon-spike-'+i,'assets/dragon-battle/spike-'+i+'.png');
+  }
+  return files
  }
  queueGraveAssets(){
-   SurvivorGraveIntro.preload(this);
-   SurvivorGraveDeath.preload(this);
-   for(const k of ['charge','fire','mid','launch','flight','dive'])this.load.spritesheet('dragon-'+k,'assets__dragon-battle__'+k+'.png',{frameWidth:443,frameHeight:443});
-   for(let i=0;i<3;i++)this.load.image('dragon-spike-'+i,'assets__dragon-battle__spike-'+i+'.png');
-   this.load.spritesheet('black-knight','assets__black-knight.png',{frameWidth:640,frameHeight:640});
-   for(const key of ['knight','archer','cart','wraith','curse'])this.load.spritesheet('attack-'+key,'assets__attack-'+key+'.png',{frameWidth:320,frameHeight:320});
-   for(const [key,cell] of [['archer',256],['cart',320],['wraith',256]])this.load.spritesheet('stage2-'+key,'assets__stage2-'+key+'.png',{frameWidth:cell,frameHeight:cell});
-   this.load.image('graveyard','assets__graveyard.png');
-   this.load.image('catacomb-approved','assets__catacomb-approved.png');
-   this.load.image('mausoleum-approved','assets__mausoleum-approved.png');
-   for(const key of ['catacomb','mausoleum']){this.load.image(key+'-arena','assets__'+key+'-arena.png');this.load.image(key+'-atlas','assets__'+key+'-atlas.png')}
+  // Debug supports direct entry into any area.
+  for(const area of [1,2,3])for(const {type,args} of this.graveFiles(area))this.load[type](...args)
  }
- prepareGraveAssets(){
-  if(this.graveAssetsReady)return Promise.resolve();
-  if(this.graveLoad)return this.graveLoad;
-  this.graveLoad=new Promise((resolve,reject)=>{
-   let failure=false;
-   const fail=()=>{failure=true};
-   this.load.on('loaderror',fail);
-   this.load.once('complete',()=>{
-    this.load.off('loaderror',fail);this.graveLoad=null;
-    if(failure){reject(new Error('Stage 2 assets'));return}
-    this.graveAssetsReady=true;this.textures.get('black-knight').setFilter(Phaser.Textures.FilterMode.LINEAR);resolve();
-   });
-   this.queueGraveAssets();this.load.start();
-  });
-  return this.graveLoad;
+ async loadAreaFiles(area){
+  const files=this.graveFiles(area),size=area===1?files.length:1;
+  for(let i=0;i<files.length;i+=size){
+   if(area!==1)await new Promise(resolve=>setTimeout(resolve,48));
+   await this.withLoader(async()=>{
+    const batch=files.slice(i,i+size).filter(f=>!this.textures.exists(f.args[0]));
+    if(!batch.length)return;
+    for(const {type,args} of batch)this.load[type](...args);
+    await new Promise(resolve=>{this.load.once('complete',resolve);this.load.start()});
+    if(batch.some(f=>!this.textures.exists(f.args[0])))throw Error('Stage 2-'+area+' assets')
+   })
+  }
+  if(area===1)this.textures.get('black-knight').setFilter(Phaser.Textures.FilterMode.LINEAR)
+ }
+ prepareArea(area){
+  if(this.readyAreas.has(area))return Promise.resolve();
+  if(this.areaJobs.has(area))return this.areaJobs.get(area);
+  const paths=area<3?SurvivorGraveyardCombat.prepareNav(area,graveProps[area],area===2?3:7):null;
+  const job=Promise.allSettled([paths,this.loadAreaFiles(area)]).then(results=>{
+   const error=results.find(r=>r.status==='rejected');
+   if(error)throw error.reason;
+   this.readyAreas.add(area);this.retryAt.delete(area)
+  }).finally(()=>this.areaJobs.delete(area));
+  this.areaJobs.set(area,job);return job
+ }
+ warmArea(area){
+  if(this.readyAreas.has(area)||this.areaJobs.has(area)||performance.now()<(this.retryAt.get(area)||0))return;
+  this.prepareArea(area).catch(()=>this.retryAt.set(area,performance.now()+2000))
+ }
+ waitForArea(area){
+  if(this.readyAreas.has(area))return false;
+  this.warmArea(area);
+  portalOpen.hidden=false;
+  portalOpen.textContent=this.retryAt.has(area)?UI.t('読み込み再試行中…','Retrying…'):UI.t('読み込み中…','Loading…');
+  return true
  }
  create(){
   if(this.failed){return}
   this.load.removeAllListeners('loaderror');
-
-  this.graveAssetsReady=false;
-  let pending=Promise.resolve();
-  UI.setPrepare((stage,ids)=>pending=pending.catch(()=>{}).then(()=>this.prepareRun(stage,ids)));
+  this.loaderTail=Promise.resolve();
+  this.readyAreas=new Set();
+  this.areaJobs=new Map();this.retryAt=new Map();
+  UI.setPreviewStage(stage=>{if(stage===2)this.warmArea(1)});
+  UI.setPrepare((stage,ids)=>this.prepareRun(stage,ids));
   scene=this;
   this.dragonBackFx=this.add.graphics().setDepth(0);this.dragonSpikeViews=new Map();this.graveFx=this.add.graphics().setDepth(3001);this.graveCurseFx=this.add.graphics().setDepth(-1);this.puddingViews=new Map();this.enemyViews=new Map();this.shotViews=new Map();this.hitViews=new Map();this.burstViews=new Map();this.effectViews=new Map();this.floorViews=new Map();this.hazardViews=new Map();this.magmaViews=new Map();this.hostileViews=new Map();this.damageViews=new Map();
   this.groundViews=[];this.arenaViews=[];this.arenaKeys=[];this.courtyardEdges=[];this.drawGround();cacheFloor(this,this.groundViews);this.events.once("shutdown",()=>this.releaseFloor?.());this.courtyardEdges=this.drawEdges(WORLD,false);this.introGround=this.add.graphics().setDepth(-.5);this.introFx=this.add.graphics().setDepth(2900);
@@ -357,8 +418,9 @@ class PuddingScene extends Phaser.Scene{
   this.scale.on('resize',()=>{this.cameraView();});
   window.addEventListener('resize',()=>{display=quality.plan(window.innerWidth,window.innerHeight,window.devicePixelRatio,{legacy:legacyRender,canvas:this.game.renderer.type===Phaser.CANVAS});width=display.width;height=display.height;canvas.dataset.renderScale=String(display.scale);this.scale.resize(display.bufferWidth,display.bufferHeight);this.cameraView();this.sync()});
   for(const key of ['idle','walk','directions','foes','courtyard'])this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
-
-  this.sync();progressHUD();loading.hidden=true;UI.setAssetsReady();
+  this.sync();progressHUD();
+  const ready=()=>{loading.hidden=true;UI.setDebugReady()};
+  ready();
   canvas.dataset.renderScale=String(display.scale);canvas.dataset.engine='Phaser '+Phaser.VERSION;canvas.dataset.renderer=this.game.renderer.type===Phaser.WEBGL?'WebGL':'Canvas';
  }
  drawGraveyard(){
@@ -381,25 +443,21 @@ class PuddingScene extends Phaser.Scene{
    ctx.drawImage(atlas,...tile,p.x-73,p.y-42,146,84)
   }
   const props=[[49,232,170,162],[420,241,144,144],[580,197,139,199],[742,208,132,186],[1114,209,274,193],[18,611,304,264],[331,645,192,198],[1395,647,104,194],[1505,619,111,218],[1630,648,142,197],[894,244,185,132]];
-  const items=[],obstacles=[];
+  const items=[];
   for(let i=0;i<24;i++)for(const j of [-.24,20.24])items.push([i+.5,j,i]);
   for(let j=0;j<20;j++)for(const i of [-.24,24.24])items.push([i,j+.5,j]);
   items.sort((a,b)=>a[0]+a[1]-b[0]-b[1]);
   for(const [i,j,n] of items)place(n%4===0?[324,396,355,206]:[32,416,284,183],point(i,j),105);
-  for(let i=1;i<24;i+=3)for(let j=1;j<20;j+=3){
-   const n=(i*29+j*17+i*j)%11,p=point(i+.35,j+.4);
-   if(Math.abs(i-12)<2&&Math.abs(j-10)<2)continue;
+  for(const {n,p,solid} of graveDecor){
    const [x,y,w,h]=props[n],width=[49,46,45,46,79,103,77,41,41,49,55][n];
    const key='grave-prop-'+n;
    if(!this.textures.get('graveyard').has(key))this.textures.get('graveyard').add(key,0,x,y,w,h);
-   const solid=[2,3,7,8].includes(n);
-   if(solid){const q=P.inverse(p.x,p.y-6);obstacles.push({...q,r:n===2||n===3?21:15})}
    this.arenaViews.push(this.add.image(p.x,p.y,'graveyard',key).setOrigin(.5,1).setDisplaySize(width,width*h/w).setDepth(solid?p.y-4:-30))
   }
   tex.refresh();this.arenaKeys.push('grave-floor');
   this.arenaViews.push(this.add.image(b.x-pad,b.y-pad,'grave-floor').setOrigin(0).setDepth(-100))
   cacheFloor(this,this.arenaViews.filter(t=>t.depth===-100));
-  return obstacles
+  return graveProps[1]
  }
  drawGraveArea(area){
   for(const v of [...this.groundViews,...this.courtyardEdges])v.setVisible(false);
@@ -586,9 +644,9 @@ class PuddingScene extends Phaser.Scene{
  makeEnemy(e){
   if(e.dragon){
    const sprite=this.add.image(0,0,'grave-intro-pose-4').setOrigin(.5,412/512).setDisplaySize(400,400);
-   const shadow=this.add.image(0,0,'grave-intro-boss_shadow').setAlpha(.87),feet=[0,1].map(()=>this.add.image(0,0,'grave-intro-foot_shadow').setAlpha(.95));
+   const hurtbox=this.add.graphics().setVisible(debugHitboxes);const shadow=this.add.image(0,0,'grave-intro-boss_shadow').setAlpha(.87),feet=[0,1].map(()=>this.add.image(0,0,'grave-intro-foot_shadow').setAlpha(.95));
    SurvivorGraveIntro.positionShadows(shadow,feet,SurvivorGraveIntro.shadowLayout());
-   return Object.assign(this.add.container(0,0,[shadow,...feet,sprite]),{enemySprite:sprite,shadow,feet,walkDistance:0,walkFace:0,walkIndex:0})
+   return Object.assign(this.add.container(0,0,[shadow,...feet,sprite,hurtbox]),{enemySprite:sprite,shadow,feet,hurtbox,walkDistance:0,walkFace:0,walkIndex:0})
   }
   if(e.archdemon){
    SurvivorDemonRig.prepare(this);
@@ -793,13 +851,15 @@ class PuddingScene extends Phaser.Scene{
   }else{const row={left:0,up:1,right:2}[renderFace];p.setTexture('directions',row*7+(game.moving?game.frame()+1:0));}
   p.setDisplaySize(balancing?100:spin?83.22:92,balancing?100:92).setAlpha(fight.guard>0&&Math.floor(fight.guard*12)%2?.45:1);
   this.syncCounter(p,renderFace);
+  if(game.progress.hero==='dorian')SurvivorDorian.pose(p,game,renderFace);
+
   this.ultimateSeal.clear().setPosition(PX(game.x,game.y),PY(game.x,game.y)).setScale(1,tilt());
   if(fight.ultimateBurst){const age=game.time-fight.ultimateBurst.start,r=68+4*Math.sin(age*20),f=this.ultimateSeal;
    f.fillStyle(0xa561ff,.13).fillCircle(0,0,r).lineStyle(3,0xe6b3ff,.85).strokeCircle(0,0,r).lineStyle(2,0x7748bb,.9).strokeCircle(0,0,r-8);
    for(let n=0;n<8;n++){const a=n*Math.PI/4+age*1.4,b=a+Math.PI/4;f.lineStyle(2,0xffd78b,.8).lineBetween(Math.cos(a)*(r-8),Math.sin(a)*(r-8),Math.cos(b)*(r-8),Math.sin(b)*(r-8))}
   }
   const bridgeLift=graveyardDebug&&graveArea===2?SurvivorCatacombView.elevation(GA.pixel(game.x,game.y))*GA.scale:0;
-  this.player.setPosition(PX(game.x,game.y),PY(game.x,game.y)-bridgeLift).setDepth(PY(game.x,game.y));this.playerRing.setScale(1,tilt()/ISO);this.playerMarker.clear();if(fight.slowUntil>game.time)this.playerMarker.lineStyle(3,0xff7135,1).strokeEllipse(0,-1,48,19*ISO);if(flow.phase!=='grave-death'&&(fight.hostile.some(p=>Math.hypot(p.x-game.x,p.y-game.y)<120)))this.playerMarker.lineStyle(2,0xffffff,.9).strokeEllipse(0,-25,ATTACK.playerRadius*2,ATTACK.playerRadius*2*tilt());
+  this.player.setPosition(PX(game.x,game.y),PY(game.x,game.y)-bridgeLift).setDepth(PY(game.x,game.y));this.playerRing.setScale(1,tilt()/ISO);this.playerMarker.clear();if(fight.slowUntil>game.time)this.playerMarker.lineStyle(3,0xff7135,1).strokeEllipse(0,-1,48,19*ISO);if(flow.phase!=='grave-death'&&(debugHitboxes||fight.hostile.some(p=>Math.hypot(p.x-game.x,p.y-game.y)<120)))this.playerMarker.lineStyle(2,0xffffff,.9).strokeEllipse(0,-25,ATTACK.playerRadius*2,ATTACK.playerRadius*2*tilt());
   syncObjects(this.puddingViews,game.puddings,()=>this.makePudding(),(v,p)=>{
    const x=PX(p.x,p.y),y=PY(p.x,p.y),lift=graveyardDebug&&graveArea===2?SurvivorCatacombView.elevation(GA.pixel(p.x,p.y))*GA.scale:0;if(v.x!==x||v.y!==y-lift)v.setPosition(x,y-lift);if(v.depth!==y)v.setDepth(y);v.bodySprite.y=p.collectLift===undefined?Math.sin(game.time*3+p.phase)*2:-p.collectLift;v.bodySprite.setDisplaySize(40*(p.collectScale??1),36*(p.collectScale??1));if(p.collectLift!==undefined)v.setDepth(3100);
   },p=>view.visible(p.x,p.y,180));
@@ -845,7 +905,7 @@ class PuddingScene extends Phaser.Scene{
      s.setTexture('grave-intro-pose-'+(c.age<.25?0:c.age<.5?1:c.age<.9?2:c.age<1.3?3:4)).setOrigin(.5,412/512).setDisplaySize(400,400);
      G.positionShadows(v.shadow,v.feet,G.shadowLayout());
     }
-
+    v.hurtbox.clear();if(debugHitboxes&&!e.airborne){const r=SurvivorAlphaBattle.DRAGON_HIT_RADIUS;v.hurtbox.lineStyle(2,0x55ff8e,.95).strokeEllipse(0,0,r*2,r*2*tilt())}
     s.setAlpha(e.flash>0?.78:1);
     if(e.frozenUntil>game.time)s.setTint(0x91eaff);else s.clearTint();
     return
@@ -907,10 +967,10 @@ class PuddingScene extends Phaser.Scene{
    v.bar.setVisible(e.hp<e.max);v.fill.setVisible(e.hp<e.max).setScale(e.hp/e.max,1);
   });
   SurvivorFriendView.effects(this,fight,game.time,project,tilt());
-  this.drawGraveCombat();SurvivorCombatView.syncCombat.call(this,fight,syncObjects);
+  this.drawGraveCombat();SurvivorCombatView.syncCombat.call(this,fight,syncObjects);SurvivorDorian.draw(this,game,fight);
   syncObjects(this.hazardViews,fight.hazards,()=>this.add.graphics().setDepth(3002),(v,h)=>{v.clear().setPosition(PX(h.x,h.y),PY(h.x,h.y)).setScale(1,tilt());const pulse=.18+.25*(h.t/h.life);v.fillStyle(h.impactUntil?0xff8738:0x9f2644,h.impactUntil?.65:pulse).lineStyle(3,h.impactUntil?0xffd29a:0xff3955,1);if(h.type==='magma'){for(const q of h.spots){const dx=q.x-h.x,dy=q.y-h.y,rx=activeView().C*dx-activeView().S*dy,ry=activeView().S*dx+activeView().C*dy;v.fillCircle(rx,ry,h.radius).strokeCircle(rx,ry,h.radius)}}else if(h.type==='demonSweep'||h.type==='demonFire'){const a=h.angle+theta();v.beginPath().moveTo(0,0).arc(0,0,h.radius,a-h.half,a+h.half,false).closePath().fillPath().strokePath()}else if(h.type==='dash'||h.type==='demonDash'){const length=h.length,a=h.angle+theta(),dx=Math.cos(a),dy=Math.sin(a),w=h.width;v.beginPath().moveTo(-dy*w,dx*w).lineTo(dx*length-dy*w,dy*length+dx*w).lineTo(dx*length+dy*w,dy*length-dx*w).lineTo(dy*w,-dx*w).closePath().fillPath().strokePath()}else if(h.type==='fan'||h.type==='sword'){const r=h.type==='fan'?h.radius:330,a=h.angle+theta(),half=h.type==='fan'?Math.PI/4:.14;v.beginPath().moveTo(0,0).arc(0,0,r,a-half,a+half,false).closePath().fillPath().strokePath()}else{v.fillCircle(0,0,h.radius).strokeCircle(0,0,h.radius)}})
   syncObjects(this.magmaViews,fight.magma||[],()=>this.add.graphics().setDepth(-1),(v,h)=>{v.clear().setPosition(PX(h.x,h.y),PY(h.x,h.y)).setScale(1,tilt());v.fillStyle(0x8f211d,.95).fillCircle(0,0,h.radius).lineStyle(4,0xff9a35,.95).strokeCircle(0,0,h.radius-2);v.fillStyle(0xf75a23,.8).fillCircle(0,0,h.radius*.82);for(let i=0;i<6;i++){const a=i*1.05+game.time*.4;v.fillStyle(0xffba46,.75).fillEllipse(Math.cos(a)*h.radius*.55,Math.sin(a)*h.radius*.55,18+4*Math.sin(game.time*5+i),8)}});
-  syncObjects(this.hostileViews,fight.hostile,p=>{const ring=this.add.graphics(),body=p.kind==='sword'?this.add.image(0,0,'thrown-sword').setDisplaySize(39,29):this.add.image(0,0,'ember').setDisplaySize(FIREBALL_SIZE,FIREBALL_SIZE);const v=this.add.container(0,0,[body,ring]).setDepth(3003);v.ring=ring;v.body=body;return v},(v,p)=>{v.setPosition(PX(p.x,p.y),PY(p.x,p.y)-25).setScale(1,tilt());v.ring.clear().lineStyle(1,0xff5949,.65);if(p.kind==='sword'){v.body.setRotation(p.age*SWORD_SPIN+theta());}else{v.body.setRotation(Math.atan2(p.vy,p.vx)+theta());v.ring.strokeCircle(0,0,p.radius)}},p=>view.visible(p.x,p.y,180));
+  syncObjects(this.hostileViews,fight.hostile,p=>{const ring=this.add.graphics(),body=p.kind==='sword'?this.add.image(0,0,'thrown-sword').setDisplaySize(39,29):this.add.image(0,0,'ember').setDisplaySize(FIREBALL_SIZE,FIREBALL_SIZE);const v=this.add.container(0,0,[body,ring]).setDepth(3003);v.ring=ring;v.body=body;return v},(v,p)=>{v.setPosition(PX(p.x,p.y),PY(p.x,p.y)-25).setScale(1,tilt());v.ring.clear().lineStyle(debugHitboxes?2:1,debugHitboxes?0x55ff8e:0xff5949,debugHitboxes?1:.65);if(p.kind==='sword'){v.body.setRotation(p.age*SWORD_SPIN+theta());if(debugHitboxes){const points=swordPolygon(0,0,p.age*SWORD_SPIN+theta());v.ring.beginPath().moveTo(...points[0]);for(const point of points.slice(1))v.ring.lineTo(...point);v.ring.closePath().strokePath()}}else{v.body.setRotation(Math.atan2(p.vy,p.vx)+theta());v.ring.strokeCircle(0,0,p.radius)}},p=>view.visible(p.x,p.y,180));
   syncObjects(this.damageViews,fight.damagePopups,p=>this.add.text(0,0,p.value?'-'+p.value:UI.t('防御','BLOCK'),{fontFamily:'system-ui',fontSize:'23px',fontStyle:'bold',color:p.value?'#ff6666':'#fff6d9',stroke:'#351b2b',strokeThickness:4,resolution:legacyRender?1:2}).setOrigin(.5).setDepth(3005),(v,p)=>v.setPosition(PX(p.x,p.y),PY(p.x,p.y)-65-p.t*48).setAlpha(1-p.t/.7));
   syncObjects(this.floorViews,fight.floors,()=>this.add.graphics().setDepth(-1),(v,f)=>{v.clear().setPosition(PX(f.x,f.y),PY(f.x,f.y)).setScale(1,tilt()).fillStyle(0xe2a334,.26).fillCircle(0,0,f.radius).lineStyle(2,0xffca68,.75).strokeCircle(0,0,f.radius)});
   syncObjects(this.effectViews,game.effects,()=>this.add.text(0,0,'+1',{fontFamily:'system-ui',fontSize:'18px',fontStyle:'bold',color:'#fff2c1',stroke:'#74442d',strokeThickness:3,resolution:legacyRender?1:2}).setOrigin(.5,1).setDepth(3002),(v,e)=>{
@@ -1071,7 +1131,7 @@ class PuddingScene extends Phaser.Scene{
    }
    if(result.swap){const view=quality.camera(width,height,display.scale,game.x,game.y,WORLD);fight=flow.arrive(game,fight,{w:view.w,h:view.h},()=>new DemonBattle(flow.arena));screenFace='down';this.drawArena(flow.arena);health();progressHUD();document.querySelector('#battle-time').textContent=UI.t('大悪魔の領域','ARCHDEMON ARENA');}
    this.sync();
-   if(result.done){flow.finish();introAge=0;introStarted=performance.now();fight.start(game);const e=fight.enemies.find(e=>e.archdemon);if(e){e.face=0;e.motion='idle'}this.sync();warpCover.hidden=true;document.body.classList.remove('stage-warping');clearInput();fight.sounds={};if(!matchMedia('(prefers-reduced-motion:reduce)').matches)this.cameras.main.shake(850,.006);UI.sound('rumble')}
+   if(result.done){UI.prepareBossMusic(1);flow.finish();introAge=0;introStarted=performance.now();fight.start(game);const e=fight.enemies.find(e=>e.archdemon);if(e){e.face=0;e.motion='idle'}this.sync();warpCover.hidden=true;document.body.classList.remove('stage-warping');clearInput();fight.sounds={};if(!matchMedia('(prefers-reduced-motion:reduce)').matches)this.cameras.main.shake(850,.006);UI.sound('rumble')}
    return
   }
   if(flow.phase==='intro'){const prev=introAge;introAge=Math.min(SurvivorDemonBattle.CFG.intro,Math.max(introAge,(performance.now()-introStarted)/1000));this.sync();this.drawIntro();if(prev<2.85&&introAge>=2.85){UI.sound('roar');if(!matchMedia('(prefers-reduced-motion:reduce)').matches)this.cameras.main.shake(500,.009)}if(introAge>=SurvivorDemonBattle.CFG.intro){flow.finishIntro();UI.bossMusic();this.introGround.clear();this.introFx.clear();const e=fight.enemies.find(e=>e.archdemon);if(e){e.motion='idle';e.actionAt=game.time+.65}clearInput();this.sync();updateCombatHUD();canvas.focus()}return}
@@ -1092,6 +1152,7 @@ class PuddingScene extends Phaser.Scene{
    this.sync();return
   }
   if(menuPaused||tutorialPaused||!fight.hp||game.progress.choices.length)return;
+  if(graveyardDebug&&flow.portal&&flow.distance(game)<42&&!game.areaCollection&&this.waitForArea(graveArea+1))return;
   if(flow.phase==='battle'||flow.phase==='arena')game.clearTime+=dt;
   const x=joy.x+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),y=joy.y+(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0);
   const move=activeView().input(x,y);if(Math.hypot(x,y)>.08)screenFace=Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'down':'up';const facing=activeView().input(screenFace==='right'?1:screenFace==='left'?-1:0,screenFace==='down'?1:screenFace==='up'?-1:0);game.attackFaceAngle=Math.atan2(facing.y,facing.x);
@@ -1113,6 +1174,7 @@ class PuddingScene extends Phaser.Scene{
   }
   const slow=fight.graveCombat?.slow(game)??1;const collected=game.step(dt,move.x*slow,move.y*slow,(flow.phase==='collect'||graveyardDebug&&flow.portal)?()=>flow.distance(game)<42:null);
   if(graveyardDebug&&flow.portal&&flow.distance(game)<42&&!game.areaCollection&&!game.progress.choices.length){
+   if(this.waitForArea(graveArea+1)){this.sync();return}
    hidePortalNotice();flow.phase='collect';flow.begin(game);UI.sound('warp');warpStarted=performance.now();clearInput();tutorialPaused=false;stageStatus.hidden=true;warpCover.hidden=false;warpCover.style.opacity='0';document.body.classList.add('stage-warping');this.sync();return
   }
   if(collected){fight.collected(game,collected);UI.sound();game.progress.gain(game.lastPickupXp??collected,fight.hp,fight.maxHp);progressHUD();}
@@ -1135,7 +1197,7 @@ class PuddingScene extends Phaser.Scene{
   if(!wasBoss&&fight.bossReached&&fight.hp&&!fight.clear)UI.bossMusic();
   if(prev!==fight.hp)health();
   if(running&&fight.graveCombat)updateGraveObjective();
-  if(!graveyardDebug&&running&&fight.clear&&flow.clear(game,fight,WORLD)){UI.pause();
+  if(!graveyardDebug&&running&&fight.clear&&flow.clear(game,fight,WORLD)){
    startAreaCollection('court-portal');
   }
   if(game.score!==priorScore){UI.sound();progressHUD()}this.sync();updateCombatHUD();if(running&&game.progress.choices.length)showUpgrade();

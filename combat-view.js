@@ -2,6 +2,40 @@
 (function(root){
  const projectileVisuals=new Map();
  function registerProjectile(id,handler){if(projectileVisuals.has(id)||typeof handler.create!=='function'||typeof handler.update!=='function')throw Error('Invalid projectile visual '+id);projectileVisuals.set(id,handler)}
+ // Fixed endpoints, stepped branching discharge. Never consume simulation RNG.
+ function discharge(f,x,y,dx,dy,phase,seed,alpha,thin){
+  const len=Math.hypot(dx,dy);if(len<1)return;
+  const nx=-dy/len,ny=dx/len,amp=Math.min(len*.105,thin?5:10);
+  const jitter=i=>Math.sin(seed*13.23+phase*4.13+i*17.77);
+  const X=[x],Y=[y];
+  for(let i=1;i<8;i++){
+   const t=i/8+.055*jitter(i*3+7),bend=amp*((i%2?1:-1)*.36+.86*jitter(i*2.37));
+   X.push(x+dx*t+nx*bend);Y.push(y+dy*t+ny*bend)
+  }
+  X.push(x+dx);Y.push(y+dy);
+  function trace(w,c,a){
+   f.lineStyle(w,c,alpha*a).beginPath().moveTo(x,y);
+   for(let i=1;i<=8;i++)f.lineTo(X[i],Y[i]);
+   f.strokePath()
+  }
+  if(!thin)trace(12,0x354aff,.24);
+  trace(thin?4:6,0x139fff,.83);
+  trace(thin?1.6:2.6,0xeaffff,1);
+  if(!thin&&len>28)for(const i of [2,5]){
+   const s=(i===2?1:-1)*amp*(1.55+.5*jitter(i+12));
+   const a=X[i]+dx*.06+nx*s,b=Y[i]+dy*.06+ny*s;
+   f.lineStyle(1.6,0xa6faff,alpha*.94).beginPath().moveTo(X[i],Y[i])
+    .lineTo(a,b).lineTo(a+dx*.07,b+dy*.07).lineTo(a+dx*.14+nx*s*.7,b+dy*.14+ny*s*.7).strokePath()
+  }
+ }
+ registerProjectile('lightning',{create:s=>s.add.graphics().setDepth(3000),update:(v,p,s)=>{
+  const thin=p.child||p.cast.ultimate,span=Math.min(thin?61:94,p.travel-(p.arcStart||0));
+  const x=s.projectX(p.x,p.y),y=s.projectY(p.y,p.x)-37;
+  const tx=p.x-Math.cos(p.angle)*span,ty=p.y-Math.sin(p.angle)*span;
+  const a=s.projectX(tx,ty)-x,b=s.projectY(ty,tx)-37-y;
+  v.clear().setPosition(x,y);
+  discharge(v,a,b,-a,-b,Math.floor(p.age*24),p.cast.id+p.angle,1,thin)
+ }});
  registerProjectile('spell',{create:scene=>scene.add.image(0,0,'spell').setOrigin(52/96,.5).setDepth(3000),update:(v,p,scene)=>v.setDisplaySize(96*(p.cast?.ultimate?1.0:p.charged?1.7:1.2),60*(p.cast?.ultimate?1.0:p.charged?1.7:1.2)).setAlpha(p.cast?.ultimate?Math.min(.9,.27+(p.travel||0)/100*.63):1).setPosition(scene.projectX(p.x,p.y),scene.projectY(p.y,p.x)-37).setRotation(scene.projectAngle(p.dy||0,p.dx||0))});
  registerProjectile('blade',{create:scene=>{const trail=scene.add.graphics(),blade=scene.add.image(0,0,'core-blade-projectile').setDisplaySize(35,35);const group=scene.add.container(0,0,[trail,blade]).setDepth(3000);group.trail=trail;group.blade=blade;return group},update:(v,p,scene)=>{
   v.setPosition(scene.projectX(p.x,p.y),scene.projectY(p.y,p.x)-37).setRotation(scene.projectAngle(p.dy,p.dx));v.blade.setRotation(p.age*19);const f=v.trail.clear(),ult=p.cast.ultimate;
@@ -40,6 +74,12 @@
    v.label.setPosition(Math.sin(h.x)*13,-(h.knight?66:48)-42*t).setScale(1+.36*Math.sin(Math.min(1,t*4)*Math.PI)).setAlpha(Math.min(1,fade*3))
    if(h.kind==='bladeSlash'&&t<.35){const a=h.angle+this.projectionAngle(),opacity=1-t/.35;f.lineStyle(5,0xa655ed,.75*opacity).lineBetween(-Math.cos(a+.9)*21,-Math.sin(a+.9)*21,Math.cos(a+.9)*21,Math.sin(a+.9)*21);f.lineStyle(2,0xffe9ff,opacity).lineBetween(-Math.cos(a+.9)*26,-Math.sin(a+.9)*26,Math.cos(a+.9)*26,Math.sin(a+.9)*26)}
    if(h.kind==='orbImpact'&&t<.4){const opacity=1-t/.4,r=12+32*t/.4;f.fillStyle(0x9955f5,.25*opacity).fillCircle(0,0,r);f.lineStyle(3,0xe8bdff,opacity).strokeCircle(0,0,r);for(let i=0;i<6;i++){const k=i*Math.PI/3;f.fillStyle(0xf0c5ff,opacity).fillCircle(Math.cos(k)*r,Math.sin(k)*r,2)}}
+   if(h.kind==='lightning'&&h.t<.18){
+    const dx=this.projectX(h.endX,h.endY)-this.projectX(h.x,h.y);
+    const dy=this.projectY(h.endY,h.endX)-this.projectY(h.y,h.x);
+    f.setScale(1);
+    discharge(f,0,0,dx,dy,Math.floor(h.t*27),h.x+h.y,1-h.t/.18,false)
+   }
    if(h.kind==='chain'&&t<.5){const a=this.projectionAngle(),x=h.endX-h.x,y=h.endY-h.y,dx=x*Math.cos(a)-y*Math.sin(a),dy=x*Math.sin(a)+y*Math.cos(a);f.lineStyle(6,0x3179df,fade).beginPath().moveTo(0,0).lineTo(dx*.33-dy*.12,dy*.33+dx*.12).lineTo(dx*.66+dy*.12,dy*.66-dx*.12).lineTo(dx,dy).strokePath();f.lineStyle(2,0xe4ffff,fade).beginPath().moveTo(0,0).lineTo(dx*.33-dy*.12,dy*.33+dx*.12).lineTo(dx*.66+dy*.12,dy*.66-dx*.12).lineTo(dx,dy).strokePath()}
    if(h.kind==='punch'&&t<.45){const a=h.angle+this.projectionAngle(),r=h.reach,half=h.cone??Math.PI/3,opacity=1-t/.45;f.fillStyle(0xffe4a6,.30*opacity).lineStyle(3,0xf5b750,opacity).beginPath().moveTo(0,0);for(let i=0;i<=16;i++){const k=a-half+2*half*i/16;f.lineTo(Math.cos(k)*r,Math.sin(k)*r)}f.closePath().fillPath().strokePath();for(let i=0;i<7;i++){const k=a-half+2*half*i/6;f.lineStyle(3,0xffefd0,opacity).lineBetween(Math.cos(k)*r*.45,Math.sin(k)*r*.45,Math.cos(k)*r*.95,Math.sin(k)*r*.95)}}
    if(h.nova&&t<.65){

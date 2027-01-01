@@ -109,11 +109,14 @@
    return hit
   }
   blast(g,pos,c,factor,radius,cast=null){const n=this.stats.blasts;super.blast(g,pos,c,factor,radius,cast);if(this.stats.blasts>n){this.signal('blast');if(c.freeze&&c.blast)this.stats.synergy++}}
-  fire(g,target,c){const ok=super.fire(g,target,c);if(ok)this.signal('fire');return ok}
+  fire(g,target,c){const ok=super.fire(g,target,c);if(ok)this.signal(c.stormRing?'stormFire':'fire');return ok}
   charge(amount){const value=this.energy+amount;this.energy=value>=100-1e-9?100:value}
   cooldown(g){return Math.max(0,this.ultimateReadyAt-g.time-1e-9)}
   activate(g){if(this.cooldown(g)>0||this.energy<100||!this.hp||this.clear||g.progress.choices.length||this.ultimateBurst)return false;
    this.energy=0;this.ultimateReadyAt=g.time+5;this.stats.ultimate++;this.signal('ultimate');
+   if(g.progress.hero==='dorian'){
+    g.batUntil=g.time+10;this.ultimateReadyAt=g.batUntil;return true
+   }
    const c=this.config(g);
    if(c.weapon==='escape'){g.escapeUntil=g.time+5;return true}
    if(c.weapon==='spin'){g.spinUntil=g.time+5;return true}

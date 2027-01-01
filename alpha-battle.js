@@ -25,11 +25,23 @@
  class AlphaBattle extends Base{
   limits(g,cast){const trial=g.progress.catalog.data.trial,c=cast?.c;const limits=cast?.ultimate?{...TRIAL_LIMITS,castShots:24,hits:60}:trial?TRIAL_LIMITS:LIMITS;return trial&&c?.split&&c.echo?{...limits,perEnemy:8}:limits}
   constructor(){super({catalog:A.catalog});this.casts=0;this.cool=0;this.delayed=[];this.floors=[];this.stats={kills:0,direct:0,area:0,casts:0,projectiles:0,chain:0,split:0,returns:0,blasts:0,pierces:0,pickups:0,peakShots:0};this.audit=[];this.still=0;this.running=0;this.pickCount=0;this.snackCount=0;this.killCount=0;this.timers={};this.hungryUntil=-1;this.bossReached=false;this.clear=false;this.abandoned=false}
-  config(g){const ids=[...g.progress.build.selected];const c=g.progress.catalog.data.trial?T.compile(ids,g.progress.gearRanks):A.compile(ids),skill=g.progress.build.skill('magicBolt');c.base=skill.damage*g.progress.factor('damage');c.range=skill.range*g.progress.factor('range');c.speed=skill.projectileSpeed*c.speedMul;c.radius=skill.impactRadius*c.radiusMul*(c.bladeSize||1);c.all=c.allMul;c.directFactor=c.directMul;if(c.weapon==='orb'){const rate=Math.max(.001,g.progress.factor('rate'));c.orbitSpeed*=rate;c.orbCooldown/=rate;c.baseOrbitRadius=c.orbitRadius;c.orbitRadius*=g.progress.factor('range')}if(c.still)c.directFactor*=this.still>=.8?1.4:.8;if(c.running)c.directFactor*=this.running>=1?1.25:.8;return c}
+  config(g){const ids=[...g.progress.build.selected];const c=g.progress.catalog.data.trial?T.compile(ids,g.progress.gearRanks):A.compile(ids),skill=g.progress.build.skill('magicBolt');c.base=skill.damage*g.progress.factor('damage');c.range=skill.range*g.progress.factor('range');c.speed=skill.projectileSpeed*c.speedMul;c.radius=skill.impactRadius*c.radiusMul*(c.bladeSize||1);c.all=c.allMul;c.directFactor=c.directMul;if(c.weapon==='iv')c.range=200*g.progress.factor('range');
+   if(g.batUntil>g.time){
+    // Faster rotation can skip contacts at 60 Hz. Preserve the trajectory and scale each hit.
+    if(c.weapon==='orb')c.base*=1.5;
+    else{c.base*=1.25;c.interval/=1.2}
+   }
+   if(c.weapon==='orb'){const rate=Math.max(.001,g.progress.factor('rate'));c.orbitSpeed*=rate;c.orbCooldown/=rate;c.baseOrbitRadius=c.orbitRadius;c.orbitRadius*=g.progress.factor('range')}if(c.still)c.directFactor*=this.still>=.8?1.4:.8;if(c.running)c.directFactor*=this.running>=1?1.25:.8;return c}
   hurt(g,e,damage,ox,oy,splash=false,ctx={}){
    const actual=this.adjustDamage?this.adjustDamage(g,e,Math.max(1,Math.round(damage))):Math.max(1,Math.round(damage));if(!Number.isFinite(damage)||damage<=0||!e.hp)return null;
    const dealt=Math.min(e.hp,actual),hit=super.hurt(g,e,actual,ox,oy,splash,ctx);
-   if(hit){this.stats[splash?'area':'direct']+=dealt;
+   if(hit){
+    if(g.progress.hero==='dorian'&&this.hp>0&&this.hp<this.maxHp){
+     const before=this.hp;
+     this.hp=Math.min(this.maxHp,before+dealt*.005);
+     g.dorianDrain=(g.dorianDrain||0)+(this.hp-before);
+    }
+    this.stats[splash?'area':'direct']+=dealt;
     // Count at most once per successful cast against a boss, never per child or splash hit.
     if(g.progress.catalog.data.trial&&e.boss&&dealt>0&&ctx.cast?.c.soul&&!ctx.cast.soulBossSeen){
      ctx.cast.soulBossSeen=true;this.soulBossCount=(this.soulBossCount||0)+1;const c=ctx.cast.c;
@@ -46,7 +58,7 @@
   spawnShot(g,cast,pos,angle,factor,child=false,rangeScale=1){
    if(cast.shots>=this.limits(g,cast).castShots)return null;
    if(this.shots.length>=this.limits(g).shots){if(!cast.ultimate||child)return null;const ix=this.shots.findIndex(p=>!p.cast.ultimate||p.child);if(ix<0)return null;this.shots.splice(ix,1)}
-   const c=cast.c;const p={x:pos.x,y:pos.y,dx:Math.cos(angle),dy:Math.sin(angle),angle,age:0,distance:0,travel:0,cast,visual:c.weapon==='blade'?'blade':c.weapon==='orbVolley'?'orb-ultimate':c.weapon==='punchWave'?'punch-wave':'spell',factor,child,range:c.range*rangeScale,pierce:c.pierce,chain:c.chain,falloff:1,seen:new Set(),backSeen:new Set(),returning:false,orbit:child?0:c.orbit||0,orbitAngle:angle,first:!child&&cast.shots===0};cast.shots++;this.shots.push(p);this.stats.projectiles++;return p
+   const c=cast.c;const p={x:pos.x,y:pos.y,dx:Math.cos(angle),dy:Math.sin(angle),angle,age:0,distance:0,travel:0,cast,visual:c.stormRing?'lightning':c.weapon==='blood'?'blood':c.weapon==='blade'?'blade':c.weapon==='orbVolley'?'orb-ultimate':c.weapon==='punchWave'?'punch-wave':'spell',factor,child,range:c.range*rangeScale,pierce:c.pierce,chain:c.chain,falloff:1,seen:new Set(),backSeen:new Set(),returning:false,orbit:child?0:c.orbit||0,orbitAngle:angle,first:!child&&cast.shots===0};cast.shots++;this.shots.push(p);this.stats.projectiles++;return p
   }
   fire(g,target,c){
    if(c.weapon==='punch')return this.punch(g,c);
@@ -90,7 +102,10 @@
    }
   }
   orbit(g,c,ultimate=false){
-   this.orbAngle=((this.orbAngle??0)+Math.max(0,g.time-(this.orbTime??g.time))*c.orbitSpeed)%(2*Math.PI);this.orbTime=g.time;
+   // Apply the stationary bonus only to normal orbit hits, never to the volley.
+   const steady=!ultimate&&!g.moving&&this.still+1e-9>=.5;
+   const speed=steady?1.25:1,delay=c.orbCooldown/speed;
+   this.orbAngle=((this.orbAngle??0)+Math.max(0,g.time-(this.orbTime??g.time))*c.orbitSpeed*speed)%(2*Math.PI);this.orbTime=g.time;
    const points=Array.from({length:c.count},(_,i)=>{const a=this.orbAngle+i*2*Math.PI/c.count;return{startX:g.x+Math.cos(a)*c.baseOrbitRadius,startY:g.y+Math.sin(a)*c.baseOrbitRadius,x:g.x+Math.cos(a)*c.orbitRadius,y:g.y+Math.sin(a)*c.orbitRadius,radius:c.orbRadius}});
    this.orbPoints=points;this.orbField={x:g.x,y:g.y,radius:c.orbitRadius};this.orbCooldowns??=new Map();this.orbInnerCooldowns??=new Map();
    for(const map of [this.orbCooldowns,this.orbInnerCooldowns])for(const [e,until] of map)if(!e.hp||until<=g.time+1e-9)map.delete(e);
@@ -105,8 +120,8 @@
     const inner=!contact&&edgeDistance(g,e)<=c.orbitRadius&&!this.orbInnerCooldowns.has(e);
     if(!contact&&!inner)continue;
     if(!cast)cast=this.weaponCast(c,ultimate);if(cast.hits>=this.limits(g,cast).hits)break;
-    this.orbCooldowns.set(e,g.time+c.orbCooldown);this.orbInnerCooldowns.set(e,g.time+3*c.orbCooldown);
-    cast.hits++;cast.perEnemy.set(e,1);this.hurt(g,e,c.base*c.all*c.directFactor*c.direct*(ultimate?2:1)*(contact?1:.5)*(e.dragon&&!ultimate?.6:1),g.x,g.y,false,{cast});
+    this.orbCooldowns.set(e,g.time+delay);this.orbInnerCooldowns.set(e,g.time+3*delay);
+    cast.hits++;cast.perEnemy.set(e,1);this.hurt(g,e,c.base*c.all*c.directFactor*c.direct*(ultimate?2:steady?1.2:1)*(contact?1:.5)*(e.dragon&&!ultimate?.6:1),g.x,g.y,false,{cast});
     if(this.clear)break;
    }return !!cast
   }
@@ -201,6 +216,7 @@
    }
   }
   contact(g,e,damage){const c=this.config(g);
+   if(c.weapon==='iv')damage*=1.15;
    if(c.weapon==='counter'){
     if(this.ultimateBurst?.c.weapon==='counter'&&g.time<this.ultimateBurst.start+5)return;
     damage*=.5;
@@ -213,7 +229,19 @@
    seen.add(e);cast.hits++;cast.perEnemy.set(e,(cast.perEnemy.get(e)||0)+1);
    const distFactor=c.longshot?(p.travel>.75*c.range?1.35:p.travel<.25*c.range?.75:1):1;
    const hit=this.hurt(g,e,c.base*c.all*c.directFactor*(p.returning&&c.returnBonus?1/.85:1)*p.factor*p.falloff*distFactor,p.x,p.y,false,{cast});
-   if(!hit)return false;if(this.clear)return true;
+   if(!hit)return false;
+   if(c.weapon==='blood'){
+    e.bloodMarks=((e.bloodMarks||0)+1)%3;
+    if(!e.bloodMarks||hit.dead){
+     const power=e.bloodMarks ? 0.75 : 1.5,radius=e.bloodMarks ? 120 : 80;
+     (this.bloodFx??=[]).push({x:e.x,y:e.y,at:g.time,radius});
+     this.stats.blasts++;this.signal('blast');
+     for(const victim of [...this.enemies]){
+      if(victim.hp&&edgeDistance(e,victim)<=radius)this.hurt(g,victim,c.base*c.all*c.directFactor*power,e.x,e.y,true,{cast,noFreeze:true});
+     }
+    }
+   }
+   if(this.clear)return true;
    if(c.slow){e.slowUntil=g.time+(c.slowDuration||1.5);e.slowFactor=e.boss?.9:(c.slowFactor||.75)}
    if(c.shove&&!e.boss&&g.time>=(e.shoveUntil||0)){e.shoveUntil=g.time+.5;const a=ang(g,e);const x=e.x+Math.cos(a)*c.range*.1,y=e.y+Math.sin(a)*c.range*.1;if(e.graveKind&&this.graveCombat)this.graveCombat.push(e,x,y);else{e.x=x;e.y=y}}
    if(c.mark&&!cast.mark.has(e)){cast.mark.add(e);if(g.time>(e.markUntil||0))e.markCount=0;e.markUntil=g.time+4;e.markCount=(e.markCount||0)+1;if(e.markCount>=4&&g.time>=(e.markCool||0)){e.markCount=0;e.markCool=g.time+1;this.hurt(g,e,c.base*c.all*.8,e.x,e.y,true)}}
@@ -248,11 +276,25 @@
    const found=this.enemies.map(e=>{const t=clamp(((e.x-start.x)*dx+(e.y-start.y)*dy)/den,0,1);return{e,t,d:Math.hypot(e.x-start.x-t*dx,e.y-start.y-t*dy)}}).filter(o=>o.e.hp&&!(o.e.dragon&&o.e.airborne)&&o.d<c.radius+bodyRadius(o.e)&&!(p.returning?p.backSeen:p.seen).has(o.e)&&(cast.perEnemy.get(o.e)||0)<this.limits(g,cast).perEnemy).sort((a,b)=>a.t-b.t);
    for(const {e} of found){if(!e.hp)continue;if(!this.directHit(g,p,e))continue;if(this.clear)return false;p.chainTarget=null;if(cast.hits>=this.limits(g,cast).hits)return false;
     if(p.pierce>0){p.pierce--;p.falloff*=c.falloff||.65;this.stats.pierces++;continue}
-    if(!p.returning&&p.chain>0){const next=near(this.enemies,e,c.range*.45,z=>!p.seen.has(z)&&(cast.perEnemy.get(z)||0)<this.limits(g,cast).perEnemy)[0];if(next){p.chain--;p.falloff*=c.falloff||.65;this.stats.chain++;this.signal?.('chain');if(g.progress.catalog.data.trial)this.bursts.push({x:e.x,y:e.y,t:0,visualOnly:true,kind:'chain',endX:next.x,endY:next.y});p.x=e.x;p.y=e.y;p.angle=ang(p,next);p.chainTarget=next;return true}}
+    if(!p.returning&&p.chain>0){const next=near(this.enemies,e,c.range*.45,z=>!p.seen.has(z)&&(cast.perEnemy.get(z)||0)<this.limits(g,cast).perEnemy)[0];if(next){p.chain--;p.falloff*=c.falloff||.65;this.stats.chain++;this.signal?.(c.stormRing?'stormChain':'chain');if(g.progress.catalog.data.trial)this.bursts.push({x:e.x,y:e.y,t:0,visualOnly:true,kind:c.stormRing?'lightning':'chain',endX:next.x,endY:next.y});p.x=e.x;p.y=e.y;p.angle=ang(p,next);if(c.stormRing)p.arcStart=p.travel;p.chainTarget=next;return true}}
     if(p.returning)return false;return this.endShot(g,p)
    }
    if(!p.returning&&p.distance>=p.range)return this.endShot(g,p);
    return true
+  }
+  drainTargets(g,c,candidates){
+   const live=candidates.filter(x=>x.visible&&x.enemy.hp&&!x.enemy.airborne&&edgeDistance(g,x.enemy)<=c.range)
+     .sort((a,b)=>a.distance-b.distance).map(x=>x.enemy);
+   const active=(this.ivTargets||[]).filter(e=>live.includes(e));
+   for(const e of live){if(active.length===5)break;if(!active.includes(e))active.push(e)}
+   this.ivTargets=active;
+   if(!active.length||this.cool>0)return;
+   const cast=this.weaponCast(c),focus=[0,1.5,1.4,1.3,1.2,1][active.length];
+   for(const e of active){
+    if(this.clear)break;
+    this.hurt(g,e,c.base*c.direct*c.directFactor*c.all*focus,g.x,g.y,false,{cast});
+   }
+   this.cool=.3*c.interval/g.progress.factor('rate');
   }
   tick(g,v,dt){
    if(!this.hp||this.clear||g.progress.choices.length)return;
@@ -266,7 +308,7 @@
    }
    const candidates=this.graveCombat?this.graveCombat.tick(this,g,v,dt):E.move(this,g,v,dt);if(!this.hp)return;
    const target=candidates.filter(x=>x.visible&&x.enemy.hp&&Math.max(0,x.distance-bossRadius(x.enemy))<c.range).sort((a,b)=>(g.progress.catalog.data.trial?Number(!!b.enemy.boss)-Number(!!a.enemy.boss):0)||a.distance-b.distance)[0]?.enemy;
-   if(c.weapon==='escape')this.burnTrail(g,c);else if(c.weapon==='spin'){if(this.spinning)this.spinAttack(g,c)}else if(c.weapon==='orb'){if(this.shots.some(p=>p.visual==='orb-ultimate')){this.orbPoints=[];this.orbField=null;this.orbTime=g.time}else this.orbit(g,c)}else if(c.weapon!=='counter'&&this.cool<=0&&(target||c.weapon==='punch')&&this.fire(g,target,c)){let interval=g.progress.build.skill('magicBolt').cooldown*c.interval/Math.max(.001,g.progress.factor('rate'));if(c.desperate&&this.hp/this.maxHp<.35)interval*=.75;if(c.feast&&this.hp===this.maxHp)interval*=.8;this.cool=Math.max(c.weapon==='blade'||c.weapon==='punch'?1/60:g.progress.catalog.data.trial?.12:.18,interval)}
+   if(c.weapon==='iv')this.drainTargets(g,c,candidates);else if(c.weapon==='escape')this.burnTrail(g,c);else if(c.weapon==='spin'){if(this.spinning)this.spinAttack(g,c)}else if(c.weapon==='orb'){if(this.shots.some(p=>p.visual==='orb-ultimate')){this.orbPoints=[];this.orbField=null;this.orbTime=g.time}else this.orbit(g,c)}else if(c.weapon!=='counter'&&this.cool<=0&&(target||c.weapon==='punch')&&this.fire(g,target,c)){let interval=g.progress.build.skill('magicBolt').cooldown*c.interval/Math.max(.001,g.progress.factor('rate'));if(c.desperate&&this.hp/this.maxHp<.35)interval*=.75;if(c.feast&&this.hp===this.maxHp)interval*=.8;this.cool=Math.max(c.weapon==='blade'||c.weapon==='punch'?1/60:g.progress.catalog.data.trial?.12:.18,interval)}
    this.delayed=this.delayed.filter(d=>{if(d.when>g.time)return true;for(let i=0;i<(d.cast.c.echoCount||1);i++)this.spawnShot(g,d.cast,g,d.angle+(d.cast.c.weapon==="blade"?i:(i-((d.cast.c.echoCount||1)-1)/2))*.25,d.cast.c.echoFactor||.55,true);return false});
    const batch=[...this.shots];const alive=new Set();this.remote=0;this.remoteXp=0;
    for(const p of batch){if(this.clear)break;if(this.updateShot(g,p,dt))alive.add(p)}

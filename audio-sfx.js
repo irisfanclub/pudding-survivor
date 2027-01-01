@@ -1,20 +1,20 @@
 'use strict';
 (function(root){
  const PRESETS={bladeUltimate:[1050,240,.15,.27,'triangle'],orbUltimate:[260,780,.32,.32,'triangle'],punchUltimate:[155,37,.24,.48,'sawtooth'],dragonCharge:[85,420,1.1,.37,'triangle'],dragonBeam:[130,90,.68,.34,'sawtooth'],dragonCrack:[90,40,.55,.32,'triangle'],dragonSpike:[210,43,.27,.48,'sawtooth'],dragonWing:[105,55,.4,.28,'triangle'],dragonDive:[230,55,.45,.37,'sawtooth'],dragonImpact:[72,21,.85,.52,'triangle'],dragonSummon:[140,330,.8,.32,'sine'],click:[880,460,.065,.34,'triangle'],ready:[660,1320,.26,.36,'sine'],pickup:[760,1160,.12,.18,'sine'],fire:[500,230,.055,.105,'triangle'],hit:[205,95,.07,.22,'triangle'],kill:[440,125,.13,.24,'triangle'],blast:[100,34,.24,.30,'sawtooth'],freeze:[1320,880,.15,.24,'sine'],shatter:[1800,410,.21,.30,'triangle'],boss:[150,60,.3,.27,'triangle'],rumble:[55,32,.95,.26,'triangle'],roar:[105,36,.72,.31,'sawtooth'],demonDeathCry:[168,39,1.08,.34,'sawtooth'],demonDeathGroan:[92,29,1.15,.27,'triangle'],demonSink:[65,24,1.55,.30,'sawtooth'],demonSeal:[118,28,.42,.34,'triangle'],hurt:[125,70,.14,.33,'sawtooth'],ultimate:[220,1000,.42,.34,'triangle'],event:[720,1100,.25,.24,'sine'],victory:[420,1480,.48,.30,'triangle'],defeat:[560,95,.55,.28,'triangle']};
- const SAMPLES=Object.freeze(["click", "select", "equip", "pickup", "fire", "hit", "kill", "blast", "freeze", "shatter", "boss", "rumble", "roar", "demonDeathCry", "demonDeathGroan", "demonSink", "demonSeal", "hurt", "ultimate", "ready", "event", "level", "warp", "chain", "demonFire", "demonDash", "demonDive", "magma", "demonSummon", "demonSweep", "portal", "portalOpened", "victory", "defeat"]);
- const GAIN={boneImpact:.55,click:.82,select:.65,equip:.65,pickup:.45,fire:.20,hit:.25,kill:.34,blast:.55,freeze:.52,shatter:.55,boss:.60,rumble:.85,roar:.85,demonDeathCry:.92,demonDeathGroan:.82,demonSink:.72,demonSeal:.78,hurt:.60,ultimate:.75,ready:.68,event:.55,level:.78,warp:.68,chain:.22,demonFire:.46,demonDash:.68,demonDive:.85,magma:.55,demonSummon:.62,demonSweep:.65,portal:.65,portalOpened:.95,victory:.85,defeat:.78};
+ const SAMPLES=Object.freeze(["click", "select", "equip", "pickup", "fire", "stormFire", "stormChain", "hit", "kill", "blast", "freeze", "shatter", "boss", "rumble", "roar", "demonDeathCry", "demonDeathGroan", "demonSink", "demonSeal", "hurt", "ultimate", "ready", "event", "level", "warp", "chain", "demonFire", "demonDash", "demonDive", "magma", "demonSummon", "demonSweep", "portal", "portalOpened", "victory", "defeat"]);
+ const GAIN={boneImpact:.55,click:.82,select:.65,equip:.65,pickup:.45,fire:.20,stormFire:.20,stormChain:.22,hit:.25,kill:.34,blast:.55,freeze:.52,shatter:.55,boss:.60,rumble:.85,roar:.85,demonDeathCry:.92,demonDeathGroan:.82,demonSink:.72,demonSeal:.78,hurt:.60,ultimate:.75,ready:.68,event:.55,level:.78,warp:.68,chain:.22,demonFire:.46,demonDash:.68,demonDive:.85,magma:.55,demonSummon:.62,demonSweep:.65,portal:.65,portalOpened:.95,victory:.85,defeat:.78};
  const aliases={rampageWhoosh:'demonDash',rampageImpact:'demonDive',boneImpact:'hit'};
  const PRIORITY=new Set(['bladeUltimate','orbUltimate','punchUltimate','dragonCharge','dragonBeam','dragonCrack','dragonSpike','dragonWing','dragonDive','dragonImpact','dragonSummon','boneImpact','rampageWhoosh','rampageImpact','click','select','equip','ready','ultimate','hurt','victory','defeat','level','warp','portal','portalOpened','rumble','roar','demonDeathCry','demonDeathGroan','demonSink','demonSeal','demonDive']);
- const gaps={rampageWhoosh:0,rampageImpact:0,click:.055,ready:.5,fire:.13,hit:.10,kill:.12,pickup:.10,chain:.16,demonFire:.13,select:.08,equip:.1};
+ const gaps={rampageWhoosh:0,rampageImpact:0,click:.055,ready:.5,fire:.13,stormFire:.13,stormChain:.16,hit:.10,kill:.12,pickup:.10,chain:.16,demonFire:.13,select:.08,equip:.1};
  function create(volume,AudioCtor=()=>root.AudioContext||root.webkitAudioContext){
   let ctx,compressor,master,active=[],last={},resuming=null,resumeAt=0,loading=false,graveIntroSource=null,graveIntroSerial=0;
   const buffers=new Map(),bytes=new Map(),decodes=new Map(),cueRequests={};
   // Fetch locally packaged sounds up front, decode on the first user gesture.
   if(root.document&&typeof root.fetch==='function')for(const k of SAMPLES){
-   bytes.set(k,root.fetch('assets__sfx__'+k+'.mp3?v=37').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(()=>null));
+   bytes.set(k,root.fetch('assets/sfx/'+k+'.mp3?v=37').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(()=>null));
   }
   if(root.document&&typeof root.fetch==='function'){
-   bytes.set('graveIntro',root.fetch('assets__grave-intro__intro-sfx.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+   bytes.set('graveIntro',root.fetch('assets/grave-intro/intro-sfx.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
   }
   function stopGraveIntro(){graveIntroSerial++;if(graveIntroSource){try{graveIntroSource.stop()}catch{}graveIntroSource=null}}
   function startGraveIntro(age){
@@ -98,8 +98,23 @@
    if(aliases[kind])cueRequests[kind]=(cueRequests[kind]||0)+1;
    if(now-(last[kind]??-100)<(gaps[kind]??.15))return;
    active=active.filter(v=>v.end>now);
-   if(active.length>=5){if(!PRIORITY.has(kind))return;let ix=active.findIndex(v=>!PRIORITY.has(v.kind));if(ix<0){if(kind!=='click'&&kind!=='portalOpened'&&!aliases[kind])return;ix=0;}const v=active.splice(ix,1)[0];try{v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(.0001,now,.004);v.osc.stop(now+.018)}catch{}}
+   if(active.length>=5){if(!PRIORITY.has(kind))return;let ix=active.findIndex(v=>!PRIORITY.has(v.kind));if(ix<0){if(kind!=='ready'&&kind!=='click'&&kind!=='portalOpened'&&!aliases[kind])return;ix=active.findIndex(v=>v.kind!=='ready');if(ix<0)return;}const v=active.splice(ix,1)[0];try{v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(.0001,now,.004);v.osc.stop(now+.018)}catch{}}
    last[kind]=now;
+   // A dedicated two-pulse cue shares the SFX volume and one voice slot.
+   if(kind==='ready'){
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type='sine';
+    for(const [delay,hz,duration] of [[0,880,.14],[.17,1320,.36]]){
+     const t=now+delay;
+     osc.frequency.setValueAtTime(hz,t);
+     gain.gain.setValueAtTime(.0001,t);
+     gain.gain.linearRampToValueAtTime(.55,t+.009);
+     gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    }
+    osc.connect(gain).connect(compressor);osc.start(now);osc.stop(now+.54);
+    osc.onended=()=>{osc.disconnect();gain.disconnect()};
+    active.push({kind,osc,gain,end:now+.54});return;
+   }
    const sample=buffers.get(aliases[kind]||kind);
    if(sample&&ctx.createBufferSource){try{
     const osc=ctx.createBufferSource(),gain=ctx.createGain();osc.buffer=sample;
@@ -107,7 +122,7 @@
     osc.connect(gain).connect(compressor);osc.start(now);
     osc.onended=()=>{osc.disconnect();gain.disconnect()};active.push({kind,osc,gain,end:now+sample.duration});return;
    }catch{}}
-   if(aliases[kind])return;
+   if(aliases[kind]||kind==='stormFire'||kind==='stormChain')return;
    const [f1,f2,len,amp,wave]=PRESETS[aliases[kind]||kind]||PRESETS.pickup;
    try{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=wave;osc.frequency.setValueAtTime(f1,now);osc.frequency.exponentialRampToValueAtTime(f2,now+len);
     gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(kind==='chain'?amp*.5:amp,now+.005);gain.gain.exponentialRampToValueAtTime(.0001,now+len);osc.connect(gain).connect(compressor);osc.start(now);osc.stop(now+len+.005);osc.onended=()=>{osc.disconnect();gain.disconnect()};active.push({kind,osc,gain,end:now+len+.005})
